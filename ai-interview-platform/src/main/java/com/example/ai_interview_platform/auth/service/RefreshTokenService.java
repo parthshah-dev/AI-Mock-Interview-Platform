@@ -29,16 +29,21 @@ public class RefreshTokenService {
         User user = userRepository.findById(userId).orElseThrow();
         
         Optional<RefreshToken> existing = refreshTokenRepository.findByUser(user);
+        RefreshToken refreshToken;
+        
         if (existing.isPresent()) {
-            refreshTokenRepository.delete(existing.get());
+            refreshToken = existing.get();
+            refreshToken.setToken(UUID.randomUUID().toString());
+            refreshToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
+            refreshToken.setRevoked(false);
+        } else {
+            refreshToken = RefreshToken.builder()
+                    .user(user)
+                    .token(UUID.randomUUID().toString())
+                    .expiryDate(Instant.now().plusMillis(refreshTokenDurationMs))
+                    .revoked(false)
+                    .build();
         }
-
-        RefreshToken refreshToken = RefreshToken.builder()
-                .user(user)
-                .token(UUID.randomUUID().toString())
-                .expiryDate(Instant.now().plusMillis(refreshTokenDurationMs))
-                .revoked(false)
-                .build();
 
         return refreshTokenRepository.save(refreshToken);
     }
