@@ -29,6 +29,9 @@ public class InterviewTurn {
     @Column(columnDefinition = "TEXT")
     private String questionText;
 
+    @Column(columnDefinition = "TEXT")
+    private String answerText;
+
     @ElementCollection
     @CollectionTable(name = "turn_expected_topics", joinColumns = @JoinColumn(name = "turn_id"))
     @Column(name = "topic", columnDefinition = "TEXT")
