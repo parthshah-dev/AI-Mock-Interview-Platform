@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Interview Audio Tester - Module 8</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 2rem; display: flex; justify-content: center; }
+        .container { max-width: 720px; width: 100%; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+        h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+        p.subtitle { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.4rem; }
+        input, select { width: 100%; padding: 0.65rem 0.85rem; background: #0f172a; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.95rem; margin-bottom: 1rem; }
+        input:focus { outline: none; border-color: var(--primary); }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .btn { padding: 0.75rem 1.25rem; font-size: 0.95rem; font-weight: 600; border-radius: 6px; border: none; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+        .btn-secondary { background: #334155; color: white; }
+        .btn-secondary:hover:not(:disabled) { background: #475569; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .recorder-box { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 2rem; border: 2px dashed var(--border); border-radius: 8px; margin-bottom: 1.5rem; text-align: center; }
+        .pulse-indicator { width: 18px; height: 18px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
+        @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .timer { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+        audio { width: 100%; margin-top: 1rem; outline: none; }
+        .status-badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; }
+        .status-idle { background: #334155; color: #cbd5e1; }
+        .status-recording { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+        .status-recorded { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+        .status-processing { background: rgba(234, 179, 8, 0.2); color: #facc15; border: 1px solid #eab308; }
+        .status-success { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+        .result-box { background: #0f172a; border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-top: 1rem; }
+        .transcript-text { font-size: 1rem; line-height: 1.5; color: #e2e8f0; margin-top: 0.5rem; white-space: pre-wrap; }
+        .next-question { background: rgba(59, 130, 246, 0.1); border-left: 4px solid var(--primary); padding: 0.75rem 1rem; margin-top: 1rem; border-radius: 0 6px 6px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>Module 8: Voice Interview Audio Interface</h1>
+            <p class="subtitle">Record your answer via microphone and submit it to the adaptive interview engine.</p>
+
+            <label for="jwtToken">JWT Access Token</label>
+            <input type="text" id="jwtToken" placeholder="Paste your Bearer token here...">
+
+            <div class="grid-2">
+                <div>
+                    <label for="sessionId">Session ID</label>
+                    <input type="number" id="sessionId" value="1" placeholder="e.g. 1">
+                </div>
+                <div>
+                    <label for="turnNumber">Turn Number (Optional)</label>
+                    <input type="number" id="turnNumber" placeholder="Leave empty or enter current turn">
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <h3>Microphone Recording</h3>
+                <span id="statusBadge" class="status-badge status-idle">IDLE</span>
+            </div>
+
+            <div class="recorder-box">
+                <div id="recordingDot" style="display:none;" class="pulse-indicator"></div>
+                <div id="timer" class="timer">00:00</div>
+                <div id="supportedMime" style="font-size:0.8rem; color:var(--text-muted);">Detecting audio format...</div>
+
+                <div style="display:flex; gap:0.75rem; flex-wrap:wrap; justify-content:center;">
+                    <button id="startBtn" class="btn btn-primary" onclick="startRecording()">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                        Start Recording
+                    </button>
+                    <button id="stopBtn" class="btn btn-danger" onclick="stopRecording()" disabled>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect width="16" height="16" x="4" y="4" rx="2"/></svg>
+                        Stop Recording
+                    </button>
+                    <button id="retryBtn" class="btn btn-secondary" onclick="resetRecording()" disabled>
+                        Re-record
+                    </button>
+                </div>
+
+                <audio id="audioPreview" controls style="display:none;"></audio>
+            </div>
+
+            <button id="submitBtn" class="btn btn-primary" style="width:100%;" onclick="submitAudioAnswer()" disabled>
+                Submit Audio Answer to AI Interview
+            </button>
+        </div>
+
+        <div id="responseCard" class="card" style="display:none;">
+            <h3>Interview Response</h3>
+            <div id="resultContent" class="result-box"></div>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let recordedBlob = null;
+        let timerInterval = null;
+        let secondsElapsed = 0;
+        let selectedMimeType = '';
+
+        function getSupportedMimeType() {
+            const types = [
+                'audio/webm;codecs=opus',
+                'audio/webm',
+                'audio/ogg;codecs=opus',
+                'audio/mp4',
+                'audio/wav'
+            ];
+            for (const type of types) {
+                if (MediaRecorder.isTypeSupported(type)) {
+                    return type;
+                }
+            }
+            return '';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            selectedMimeType = getSupportedMimeType();
+            const mimeDisplay = document.getElementById('supportedMime');
+            if (selectedMimeType) {
+                mimeDisplay.innerText = 'Supported format: ' + selectedMimeType;
+            } else {
+                mimeDisplay.innerText = 'Warning: No standard audio MIME type detected.';
+            }
+        });
+
+        function updateStatus(text, badgeClass) {
+            const badge = document.getElementById('statusBadge');
+            badge.innerText = text;
+            badge.className = 'status-badge ' + badgeClass;
+        }
+
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioChunks = [];
+                recordedBlob = null;
+                secondsElapsed = 0;
+                document.getElementById('timer').innerText = '00:00';
+
+                const options = selectedMimeType ? { mimeType: selectedMimeType } : {};
+                mediaRecorder = new MediaRecorder(stream, options);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    recordedBlob = new Blob(audioChunks, { type: selectedMimeType || 'audio/webm' });
+                    const audioUrl = URL.createObjectURL(recordedBlob);
+                    const preview = document.getElementById('audioPreview');
+                    preview.src = audioUrl;
+                    preview.style.display = 'block';
+
+                    document.getElementById('submitBtn').disabled = false;
+                    document.getElementById('retryBtn').disabled = false;
+                    updateStatus('RECORDED', 'status-recorded');
+
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start(250);
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('retryBtn').disabled = true;
+                document.getElementById('submitBtn').disabled = true;
+                document.getElementById('recordingDot').style.display = 'block';
+                document.getElementById('audioPreview').style.display = 'none';
+                updateStatus('RECORDING', 'status-recording');
+
+                timerInterval = setInterval(() => {
+                    secondsElapsed++;
+                    const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+                    const secs = String(secondsElapsed % 60).padStart(2, '0');
+                    document.getElementById('timer').innerText = `${mins}:${secs}`;
+                }, 1000);
+
+            } catch (err) {
+                alert('Microphone access denied or error: ' + err.message);
+                updateStatus('ERROR', 'status-recording');
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                clearInterval(timerInterval);
+                document.getElementById('recordingDot').style.display = 'none';
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = true;
+            }
+        }
+
+        function resetRecording() {
+            clearInterval(timerInterval);
+            audioChunks = [];
+            recordedBlob = null;
+            secondsElapsed = 0;
+            document.getElementById('timer').innerText = '00:00';
+            document.getElementById('audioPreview').src = '';
+            document.getElementById('audioPreview').style.display = 'none';
+            document.getElementById('recordingDot').style.display = 'none';
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('retryBtn').disabled = true;
+            document.getElementById('submitBtn').disabled = true;
+            updateStatus('IDLE', 'status-idle');
+        }
+
+        async function submitAudioAnswer() {
+            if (!recordedBlob) {
+                alert('No recorded audio available.');
+                return;
+            }
+
+            const token = document.getElementById('jwtToken').value.trim();
+            const sessionId = document.getElementById('sessionId').value.trim();
+            const turnNumber = document.getElementById('turnNumber').value.trim();
+
+            if (!sessionId) {
+                alert('Please enter a Session ID.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('audio', recordedBlob, 'answer.webm');
+            if (turnNumber) {
+                formData.append('turnNumber', turnNumber);
+            }
+
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('retryBtn').disabled = true;
+            updateStatus('TRANSCRIBING & PROCESSING', 'status-processing');
+
+            try {
+                const headers = {};
+                if (token) {
+                    headers['Authorization'] = token.startsWith('Bearer ') ? token : 'Bearer ' + token;
+                }
+
+                const response = await fetch(`/api/interviews/${sessionId}/audio-answer`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
+
+                const data = await response.json();
+                const card = document.getElementById('responseCard');
+                const result = document.getElementById('resultContent');
+                card.style.display = 'block';
+
+                if (response.ok && data.success) {
+                    updateStatus('COMPLETED', 'status-success');
+                    const payload = data.data;
+                    let html = `<div><strong>Recognized Speech Transcript:</strong><div class="transcript-text">"${payload.transcript}"</div></div>`;
+                    if (payload.lastQuestion) {
+                        html += `<div style="margin-top:1rem; color:#34d399; font-weight:bold;">🎉 Interview Completed! (Final Question Answered)</div>`;
+                    } else {
+                        html += `<div class="next-question"><strong>Next Question (Turn ${payload.turnNumber}):</strong><p style="margin-top:0.25rem;">${payload.nextQuestion}</p></div>`;
+                    }
+                    result.innerHTML = html;
+                } else {
+                    updateStatus('ERROR', 'status-recording');
+                    result.innerHTML = `<div style="color:#f87171;"><strong>Error:</strong> ${data.message || 'Failed to process audio answer.'}</div>`;
+                }
+            } catch (err) {
+                updateStatus('ERROR', 'status-recording');
+                const card = document.getElementById('responseCard');
+                const result = document.getElementById('resultContent');
+                card.style.display = 'block';
+                result.innerHTML = `<div style="color:#f87171;"><strong>Request Failed:</strong> ${err.message}</div>`;
+            } finally {
+                document.getElementById('retryBtn').disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

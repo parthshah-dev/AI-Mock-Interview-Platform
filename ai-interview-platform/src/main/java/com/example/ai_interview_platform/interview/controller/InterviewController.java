@@ -12,10 +12,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import com.example.ai_interview_platform.interview.dto.EvaluationResponse;
+import com.example.ai_interview_platform.interview.dto.AudioAnswerResponse;
 import com.example.ai_interview_platform.interview.dto.TurnSubmitRequest;
 import com.example.ai_interview_platform.interview.dto.TurnSubmitResponse;
 import com.example.ai_interview_platform.interview.service.AdaptiveInterviewService;
 import com.example.ai_interview_platform.interview.service.AnswerEvaluationService;
+import com.example.ai_interview_platform.interview.service.VoiceInterviewService;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -26,6 +30,7 @@ public class InterviewController {
     private final AdaptiveInterviewService adaptiveService;
     private final InterviewInitializationService initializationService;
     private final AnswerEvaluationService evaluationService;
+    private final VoiceInterviewService voiceInterviewService;
 
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<StartInterviewResponse>> startInterview(
@@ -53,6 +58,17 @@ public class InterviewController {
         
         TurnSubmitResponse response = adaptiveService.submitTurn(id, request, userPrincipal.getId());
         return ResponseEntity.ok(ApiResponse.success("Turn submitted successfully", response));
+    }
+
+    @PostMapping(value = "/{id}/audio-answer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<AudioAnswerResponse>> submitAudioAnswer(
+            @PathVariable Long id,
+            @RequestParam("audio") MultipartFile audio,
+            @RequestParam(value = "turnNumber", required = false) Integer turnNumber,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        AudioAnswerResponse response = voiceInterviewService.submitAudioAnswer(id, audio, turnNumber, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Audio answer submitted successfully", response));
     }
 
     @PostMapping("/{id}/abandon")
