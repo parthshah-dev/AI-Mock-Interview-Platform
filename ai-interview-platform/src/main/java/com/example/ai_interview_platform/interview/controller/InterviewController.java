@@ -11,17 +11,21 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import com.example.ai_interview_platform.interview.dto.EvaluationResponse;
 import com.example.ai_interview_platform.interview.dto.TurnSubmitRequest;
 import com.example.ai_interview_platform.interview.dto.TurnSubmitResponse;
 import com.example.ai_interview_platform.interview.service.AdaptiveInterviewService;
+import com.example.ai_interview_platform.interview.service.AnswerEvaluationService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/interviews")
 @RequiredArgsConstructor
 public class InterviewController {
     private final AdaptiveInterviewService adaptiveService;
-
     private final InterviewInitializationService initializationService;
+    private final AnswerEvaluationService evaluationService;
 
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<StartInterviewResponse>> startInterview(
@@ -58,5 +62,24 @@ public class InterviewController {
         
         adaptiveService.abandonInterview(id, userPrincipal.getId());
         return ResponseEntity.ok(ApiResponse.success("Interview abandoned successfully", null));
+    }
+
+    @GetMapping("/{id}/evaluations")
+    public ResponseEntity<ApiResponse<List<EvaluationResponse>>> getEvaluations(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        List<EvaluationResponse> responses = evaluationService.getEvaluationsForSession(id, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Evaluations retrieved successfully", responses));
+    }
+
+    @GetMapping("/{id}/turns/{turnNumber}/evaluation")
+    public ResponseEntity<ApiResponse<EvaluationResponse>> getEvaluationForTurn(
+            @PathVariable Long id,
+            @PathVariable Integer turnNumber,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        EvaluationResponse response = evaluationService.getEvaluationForTurn(id, turnNumber, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Evaluation retrieved successfully", response));
     }
 }

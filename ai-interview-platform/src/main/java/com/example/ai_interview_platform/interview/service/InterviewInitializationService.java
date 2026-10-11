@@ -44,11 +44,12 @@ public class InterviewInitializationService {
     private final MatchReportRepository matchRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
+    private final InterviewSessionTimeoutService timeoutService;
 
     @Transactional
     public StartInterviewResponse startInterview(StartInterviewRequest request, Long userId) {
-        // Prevent multiple active interviews
-        if (sessionRepository.existsByUserIdAndStatus(userId, SessionStatus.IN_PROGRESS)) {
+        boolean hasActiveSession = timeoutService.cleanupStaleSessionForUser(userId);
+        if (hasActiveSession) {
             throw new BadRequestException("An interview session is already in progress.");
         }
 

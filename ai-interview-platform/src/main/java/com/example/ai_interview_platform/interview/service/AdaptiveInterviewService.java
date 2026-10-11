@@ -16,6 +16,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import com.example.ai_interview_platform.interview.event.AnswerSubmittedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -34,6 +36,8 @@ public class AdaptiveInterviewService {
     private final InterviewSessionRepository sessionRepository;
     private final InterviewTurnRepository turnRepository;
     private final InterviewRubricRepository rubricRepository;
+    private final AnswerEvaluationService evaluationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
@@ -63,14 +67,15 @@ public class AdaptiveInterviewService {
             throw new BadRequestException("This turn has already been answered.");
         }
 
-        // Save answer
         currentTurn.setAnswerText(request.getAnswerText());
         turnRepository.save(currentTurn);
+
+        evaluationService.initializeEvaluation(currentTurn);
+        eventPublisher.publishEvent(new AnswerSubmittedEvent(currentTurn.getId()));
 
         TurnSubmitResponse response = new TurnSubmitResponse();
         
         if (session.getCurrentTurn().equals(session.getQuestionCount())) {
-            // It's the final question
             session.setStatus(SessionStatus.COMPLETED);
             session.setCompletedAt(LocalDateTime.now());
             sessionRepository.save(session);
@@ -81,11 +86,8 @@ public class AdaptiveInterviewService {
             return response;
         }
 
-        // Generate next question
         List<InterviewTurn> history = turnRepository.findAllBySessionIdOrderByTurnNumberAsc(sessionId);
-        InterviewRubric rubric = rubricRepository.findById(session.getId()).orElse(null); // Actually we should fetch by session ID. Since OneToOne we might need a custom query or traverse
-        // Since we don't have findBySession in RubricRepository, let's fetch it if possible. Wait, we don't have it mapped strictly in Session.
-        // Let's create a custom AI Prompt context.
+        InterviewRubric rubric = rubricRepository.findBySessionId(session.getId()).orElse(null);
         
         AdaptiveAIResponse aiResponse = generateNextQuestion(session, history);
         
