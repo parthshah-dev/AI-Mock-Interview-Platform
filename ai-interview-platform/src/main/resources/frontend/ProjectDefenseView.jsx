@@ -13,6 +13,9 @@ export default function ProjectDefenseView({
   const [difficulty, setDifficulty] = useState('HARD');
   const [questionCount, setQuestionCount] = useState(5);
 
+  const [usageInfo, setUsageInfo] = useState(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+
   const [session, setSession] = useState(null);
   const [currentTurnNumber, setCurrentTurnNumber] = useState(1);
   const [currentQuestion, setCurrentQuestion] = useState('');
@@ -30,6 +33,25 @@ export default function ProjectDefenseView({
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const timerIntervalRef = useRef(null);
+
+  const fetchUsage = useCallback(async () => {
+    setUsageLoading(true);
+    try {
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = apiClient
+        ? await apiClient.get('/api/usage/mocks')
+        : await fetch('/api/usage/mocks', { headers }).then(r => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+          });
+      const data = res.data?.data || res.data || res;
+      setUsageInfo(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUsageLoading(false);
+    }
+  }, [apiClient, token]);
 
   const fetchProjects = useCallback(async () => {
     setProjectsLoading(true);
@@ -53,7 +75,8 @@ export default function ProjectDefenseView({
 
   useEffect(() => {
     fetchProjects();
-  }, [fetchProjects]);
+    fetchUsage();
+  }, [fetchProjects, fetchUsage]);
 
   const handleSelectProject = (project) => {
     setSelectedProject(project);
@@ -96,8 +119,11 @@ export default function ProjectDefenseView({
       setCurrentTurnNumber(sessionData.currentTurn || 1);
       setTurnHistory([]);
       setStage('DEFENSE_SESSION');
+      fetchUsage();
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to start Project Defense');
+      fetchUsage();
+      const serverMsg = err.response?.data?.message || err.message || 'Failed to start Project Defense';
+      setError(serverMsg);
     } finally {
       setStarting(false);
     }
@@ -569,6 +595,13 @@ export default function ProjectDefenseView({
             </div>
           </div>
 
+          {usageInfo && !usageInfo.unlimited && usageInfo.remaining === 0 && (
+            <div className="p-3.5 bg-amber-950/50 border border-amber-800 text-amber-300 text-xs rounded-xl">
+              Daily mock interview limit reached (2 of 2 used). Your next allowance becomes available at{' '}
+              <span className="font-semibold">{usageInfo.nextAvailableAt ? new Date(usageInfo.nextAvailableAt).toLocaleTimeString() : 'later'}</span>.
+            </div>
+          )}
+
           {error && (
             <div className="p-3.5 bg-rose-950/50 border border-rose-800 text-rose-300 text-xs rounded-xl">
               {error}
@@ -578,10 +611,14 @@ export default function ProjectDefenseView({
           <div className="pt-3 flex gap-3">
             <button
               onClick={handleStartDefense}
-              disabled={starting}
+              disabled={starting || (usageInfo && !usageInfo.unlimited && usageInfo.remaining === 0)}
               className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold rounded-xl text-sm transition shadow-lg shadow-indigo-600/20"
             >
-              {starting ? 'Initializing Project Defense Engine...' : 'Start Project Defense →'}
+              {starting
+                ? 'Initializing Project Defense Engine...'
+                : usageInfo && !usageInfo.unlimited && usageInfo.remaining === 0
+                ? 'Limit Reached (2/2 Used)'
+                : 'Start Project Defense →'}
             </button>
           </div>
         </div>
@@ -591,7 +628,7 @@ export default function ProjectDefenseView({
 
   return (
     <div className="w-full max-w-5xl mx-auto p-6 space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-5 gap-4">
         <div>
           {onBackToDashboard && (
             <button
@@ -606,12 +643,33 @@ export default function ProjectDefenseView({
             Select an extracted resume project to begin a rigorous, project-grounded technical interview.
           </p>
         </div>
-        <button
-          onClick={fetchProjects}
-          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition"
-        >
-          Refresh Projects
-        </button>
+        <div className="flex items-center gap-3">
+          {usageInfo && (
+            <div className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 ${
+              usageInfo.unlimited
+                ? 'bg-emerald-950/60 border-emerald-700/50 text-emerald-300'
+                : usageInfo.remaining === 0
+                ? 'bg-rose-950/60 border-rose-800 text-rose-300'
+                : 'bg-indigo-950/60 border-indigo-700/50 text-indigo-300'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${
+                usageInfo.unlimited ? 'bg-emerald-400' : usageInfo.remaining === 0 ? 'bg-rose-400' : 'bg-indigo-400'
+              }`}></span>
+              {usageInfo.unlimited
+                ? 'Unlimited Mock Interviews'
+                : `Mock Interviews: ${usageInfo.used} of ${usageInfo.limit} used`}
+            </div>
+          )}
+          <button
+            onClick={() => {
+              fetchProjects();
+              fetchUsage();
+            }}
+            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (

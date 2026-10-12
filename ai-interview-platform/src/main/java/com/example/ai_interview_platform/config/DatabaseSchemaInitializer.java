@@ -21,6 +21,19 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
             jdbcTemplate.execute("ALTER TABLE interview_sessions ALTER COLUMN match_report_id DROP NOT NULL");
             jdbcTemplate.execute("ALTER TABLE interview_sessions DROP CONSTRAINT IF EXISTS interview_sessions_interview_type_check");
             jdbcTemplate.execute("ALTER TABLE interview_sessions ADD CONSTRAINT interview_sessions_interview_type_check CHECK (interview_type IN ('TECHNICAL', 'BEHAVIORAL', 'MIXED', 'PROJECT_DEFENSE'))");
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS mock_usages (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "user_id BIGINT NOT NULL REFERENCES users(id), " +
+                    "interview_session_id BIGINT UNIQUE REFERENCES interview_sessions(id), " +
+                    "status VARCHAR(32) NOT NULL, " +
+                    "created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL, " +
+                    "expires_at TIMESTAMP WITHOUT TIME ZONE" +
+                    ")");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_mock_usages_user_created ON mock_usages(user_id, created_at)");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_mock_usages_status ON mock_usages(status)");
+            jdbcTemplate.execute("INSERT INTO mock_usages (user_id, interview_session_id, status, created_at) " +
+                    "SELECT user_id, id, 'COMMITTED', created_at FROM interview_sessions " +
+                    "WHERE id NOT IN (SELECT interview_session_id FROM mock_usages WHERE interview_session_id IS NOT NULL)");
         } catch (Exception e) {
             log.warn("Schema adjustment notice: {}", e.getMessage());
         }

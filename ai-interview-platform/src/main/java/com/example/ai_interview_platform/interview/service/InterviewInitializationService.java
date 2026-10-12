@@ -27,11 +27,15 @@ import com.example.ai_interview_platform.resume.repository.ResumeRepository;
 import com.example.ai_interview_platform.interview.dto.StartProjectDefenseRequest;
 import com.example.ai_interview_platform.interview.dto.ProjectDefenseSummaryDto;
 import com.example.ai_interview_platform.interview.enums.InterviewType;
+import com.example.ai_interview_platform.usage.dto.MockUsageReservation;
+import com.example.ai_interview_platform.usage.service.MockUsageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -53,8 +57,9 @@ public class InterviewInitializationService {
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
     private final InterviewSessionTimeoutService timeoutService;
+    private final MockUsageService usageService;
+    private final PlatformTransactionManager transactionManager;
 
-    @Transactional
     public StartInterviewResponse startInterview(StartInterviewRequest request, Long userId) {
         boolean hasActiveSession = timeoutService.cleanupStaleSessionForUser(userId);
         if (hasActiveSession) {
@@ -78,56 +83,67 @@ public class InterviewInitializationService {
             throw new BadRequestException("Invalid resource combination: Match report does not correspond to the provided resume and job description.");
         }
 
-        log.info("Interview initialization started for user {}", userId);
+        MockUsageReservation reservation = usageService.acquireAllowance(user);
 
-        InterviewStrategyAIResponse strategy = strategyService.generateStrategy(resume, jd, matchReport, request);
+        try {
+            log.info("Interview initialization started for user {}", userId);
 
-        InterviewSession session = InterviewSession.builder()
-                .user(user)
-                .resume(resume)
-                .jobDescription(jd)
-                .matchReport(matchReport)
-                .role(request.getRole())
-                .difficulty(request.getDifficulty())
-                .interviewType(request.getInterviewType())
-                .questionCount(request.getQuestionCount())
-                .currentTurn(1)
-                .status(SessionStatus.IN_PROGRESS)
-                .startedAt(LocalDateTime.now())
-                .build();
-        
-        session = sessionRepository.save(session);
+            InterviewStrategyAIResponse strategy = strategyService.generateStrategy(resume, jd, matchReport, request);
 
-        InterviewRubric rubric = new InterviewRubric();
-        rubric.setSession(session);
-        if (strategy.getRubric() != null) {
-            strategy.getRubric().forEach(r -> rubric.getTopics().add(new RubricTopic(r.getTopic(), r.getWeight())));
+            return new TransactionTemplate(transactionManager).execute(status -> {
+                InterviewSession session = InterviewSession.builder()
+                        .user(user)
+                        .resume(resume)
+                        .jobDescription(jd)
+                        .matchReport(matchReport)
+                        .role(request.getRole())
+                        .difficulty(request.getDifficulty())
+                        .interviewType(request.getInterviewType())
+                        .questionCount(request.getQuestionCount())
+                        .currentTurn(1)
+                        .status(SessionStatus.IN_PROGRESS)
+                        .startedAt(LocalDateTime.now())
+                        .build();
+
+                session = sessionRepository.save(session);
+
+                InterviewRubric rubric = new InterviewRubric();
+                rubric.setSession(session);
+                if (strategy.getRubric() != null) {
+                    strategy.getRubric().forEach(r -> rubric.getTopics().add(new RubricTopic(r.getTopic(), r.getWeight())));
+                }
+                rubricRepository.save(rubric);
+
+                InterviewTurn firstTurn = InterviewTurn.builder()
+                        .session(session)
+                        .turnNumber(1)
+                        .questionText(strategy.getFirstQuestion().getQuestion())
+                        .build();
+                if (strategy.getFirstQuestion().getExpectedAnswerTopics() != null) {
+                    firstTurn.getExpectedAnswerTopics().addAll(strategy.getFirstQuestion().getExpectedAnswerTopics());
+                }
+                turnRepository.save(firstTurn);
+
+                usageService.commitAllowance(reservation, session);
+
+                log.info("Interview initialization completed for session {}", session.getId());
+
+                StartInterviewResponse response = new StartInterviewResponse();
+                response.setSessionId(session.getId());
+                response.setRole(session.getRole());
+                response.setDifficulty(session.getDifficulty());
+                response.setInterviewType(session.getInterviewType());
+                response.setQuestionCount(session.getQuestionCount());
+                response.setStatus(session.getStatus());
+                response.setCurrentTurn(session.getCurrentTurn());
+                response.setFirstQuestion(firstTurn.getQuestionText());
+
+                return response;
+            });
+        } catch (Exception ex) {
+            usageService.releaseAllowance(reservation);
+            throw ex;
         }
-        rubricRepository.save(rubric);
-
-        InterviewTurn firstTurn = InterviewTurn.builder()
-                .session(session)
-                .turnNumber(1)
-                .questionText(strategy.getFirstQuestion().getQuestion())
-                .build();
-        if (strategy.getFirstQuestion().getExpectedAnswerTopics() != null) {
-            firstTurn.getExpectedAnswerTopics().addAll(strategy.getFirstQuestion().getExpectedAnswerTopics());
-        }
-        turnRepository.save(firstTurn);
-
-        log.info("Interview initialization completed for session {}", session.getId());
-
-        StartInterviewResponse response = new StartInterviewResponse();
-        response.setSessionId(session.getId());
-        response.setRole(session.getRole());
-        response.setDifficulty(session.getDifficulty());
-        response.setInterviewType(session.getInterviewType());
-        response.setQuestionCount(session.getQuestionCount());
-        response.setStatus(session.getStatus());
-        response.setCurrentTurn(session.getCurrentTurn());
-        response.setFirstQuestion(firstTurn.getQuestionText());
-
-        return response;
     }
 
     @Transactional(readOnly = true)
@@ -137,7 +153,6 @@ public class InterviewInitializationService {
         return modelMapper.map(session, InterviewSessionResponse.class);
     }
 
-    @Transactional
     public StartInterviewResponse startProjectDefenseInterview(StartProjectDefenseRequest request, Long userId) {
         boolean hasActiveSession = timeoutService.cleanupStaleSessionForUser(userId);
         if (hasActiveSession) {
@@ -159,57 +174,68 @@ public class InterviewInitializationService {
 
         int qCount = request.getQuestionCount() != null ? Math.min(Math.max(request.getQuestionCount(), 3), 15) : 5;
 
-        log.info("Project Defense interview initialization started for user {} on project {}", userId, project.getName());
+        MockUsageReservation reservation = usageService.acquireAllowance(user);
 
-        InterviewStrategyAIResponse strategy = strategyService.generateProjectDefenseStrategy(project, resume, request);
+        try {
+            log.info("Project Defense interview initialization started for user {} on project {}", userId, project.getName());
 
-        InterviewSession session = InterviewSession.builder()
-                .user(user)
-                .resume(resume)
-                .resumeProject(project)
-                .jobDescription(null)
-                .matchReport(null)
-                .role("Project Defense: " + project.getName())
-                .difficulty(request.getDifficulty())
-                .interviewType(InterviewType.PROJECT_DEFENSE)
-                .questionCount(qCount)
-                .currentTurn(1)
-                .status(SessionStatus.IN_PROGRESS)
-                .startedAt(LocalDateTime.now())
-                .build();
+            InterviewStrategyAIResponse strategy = strategyService.generateProjectDefenseStrategy(project, resume, request);
 
-        session = sessionRepository.save(session);
+            return new TransactionTemplate(transactionManager).execute(status -> {
+                InterviewSession session = InterviewSession.builder()
+                        .user(user)
+                        .resume(resume)
+                        .resumeProject(project)
+                        .jobDescription(null)
+                        .matchReport(null)
+                        .role("Project Defense: " + project.getName())
+                        .difficulty(request.getDifficulty())
+                        .interviewType(InterviewType.PROJECT_DEFENSE)
+                        .questionCount(qCount)
+                        .currentTurn(1)
+                        .status(SessionStatus.IN_PROGRESS)
+                        .startedAt(LocalDateTime.now())
+                        .build();
 
-        InterviewRubric rubric = new InterviewRubric();
-        rubric.setSession(session);
-        if (strategy.getRubric() != null) {
-            strategy.getRubric().forEach(r -> rubric.getTopics().add(new RubricTopic(r.getTopic(), r.getWeight())));
+                session = sessionRepository.save(session);
+
+                InterviewRubric rubric = new InterviewRubric();
+                rubric.setSession(session);
+                if (strategy.getRubric() != null) {
+                    strategy.getRubric().forEach(r -> rubric.getTopics().add(new RubricTopic(r.getTopic(), r.getWeight())));
+                }
+                rubricRepository.save(rubric);
+
+                InterviewTurn firstTurn = InterviewTurn.builder()
+                        .session(session)
+                        .turnNumber(1)
+                        .questionText(strategy.getFirstQuestion().getQuestion())
+                        .build();
+                if (strategy.getFirstQuestion().getExpectedAnswerTopics() != null) {
+                    firstTurn.getExpectedAnswerTopics().addAll(strategy.getFirstQuestion().getExpectedAnswerTopics());
+                }
+                turnRepository.save(firstTurn);
+
+                usageService.commitAllowance(reservation, session);
+
+                log.info("Project Defense interview initialization completed for session {}", session.getId());
+
+                StartInterviewResponse response = new StartInterviewResponse();
+                response.setSessionId(session.getId());
+                response.setRole(session.getRole());
+                response.setDifficulty(session.getDifficulty());
+                response.setInterviewType(session.getInterviewType());
+                response.setQuestionCount(session.getQuestionCount());
+                response.setStatus(session.getStatus());
+                response.setCurrentTurn(session.getCurrentTurn());
+                response.setFirstQuestion(firstTurn.getQuestionText());
+
+                return response;
+            });
+        } catch (Exception ex) {
+            usageService.releaseAllowance(reservation);
+            throw ex;
         }
-        rubricRepository.save(rubric);
-
-        InterviewTurn firstTurn = InterviewTurn.builder()
-                .session(session)
-                .turnNumber(1)
-                .questionText(strategy.getFirstQuestion().getQuestion())
-                .build();
-        if (strategy.getFirstQuestion().getExpectedAnswerTopics() != null) {
-            firstTurn.getExpectedAnswerTopics().addAll(strategy.getFirstQuestion().getExpectedAnswerTopics());
-        }
-        turnRepository.save(firstTurn);
-
-        log.info("Project Defense interview initialization completed for session {}", session.getId());
-
-        StartInterviewResponse response = new StartInterviewResponse();
-        response.setSessionId(session.getId());
-        response.setRole(session.getRole());
-        response.setDifficulty(session.getDifficulty());
-        response.setInterviewType(session.getInterviewType());
-        response.setQuestionCount(session.getQuestionCount());
-        response.setStatus(session.getStatus());
-        response.setCurrentTurn(session.getCurrentTurn());
-        response.setFirstQuestion(firstTurn.getQuestionText());
-
-        return response;
     }
 
     @Transactional(readOnly = true)

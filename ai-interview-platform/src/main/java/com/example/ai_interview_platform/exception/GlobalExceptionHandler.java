@@ -47,6 +47,21 @@ public class GlobalExceptionHandler {
                         .build());
     }
 
+    @ExceptionHandler(MockLimitExceededException.class)
+    public ResponseEntity<ApiResponse<com.example.ai_interview_platform.usage.dto.MockUsageDetailsDto>> handleMockLimitExceeded(MockLimitExceededException ex) {
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        if (ex.getDetails() != null && ex.getDetails().getRetryAfterSeconds() != null) {
+            headers.add(org.springframework.http.HttpHeaders.RETRY_AFTER, String.valueOf(ex.getDetails().getRetryAfterSeconds()));
+        }
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .headers(headers)
+                .body(ApiResponse.<com.example.ai_interview_platform.usage.dto.MockUsageDetailsDto>builder()
+                        .success(false)
+                        .message(ex.getMessage())
+                        .data(ex.getDetails())
+                        .build());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleAllOtherExceptions(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

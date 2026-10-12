@@ -304,7 +304,10 @@
                 <h1>Project Defense Engine</h1>
                 <p class="subheading">Module 11: Deep technical challenge of candidate resume projects</p>
             </div>
-            <div id="statusBadge" class="badge badge-purple">Engine Ready</div>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <div id="usageQuotaBadge" class="badge badge-purple" style="display: none;"></div>
+                <div id="statusBadge" class="badge badge-purple">Engine Ready</div>
+            </div>
         </header>
 
         <div class="card">
@@ -465,9 +468,40 @@
             };
         }
 
+        async function loadUsage() {
+            try {
+                const res = await fetch('/api/usage/mocks', {
+                    headers: getAuthHeader()
+                });
+                const data = await res.json();
+                if (res.ok && data.data) {
+                    const usage = data.data;
+                    const badge = document.getElementById('usageQuotaBadge');
+                    if (usage.unlimited) {
+                        badge.className = 'badge badge-green';
+                        badge.innerText = 'Unlimited Mock Interviews';
+                    } else {
+                        badge.className = usage.remaining === 0 ? 'badge badge-red' : 'badge badge-purple';
+                        badge.innerText = `Mock Interviews: ${usage.used} of ${usage.limit} used`;
+                    }
+                    badge.style.display = 'inline-flex';
+
+                    const startBtn = document.getElementById('startBtn');
+                    if (!usage.unlimited && usage.remaining === 0) {
+                        startBtn.disabled = true;
+                        startBtn.innerText = 'Daily Limit Reached (2/2 Used)';
+                    } else {
+                        startBtn.disabled = false;
+                        startBtn.innerText = 'Initialize Project Defense Interview →';
+                    }
+                }
+            } catch (e) {}
+        }
+
         async function loadProjects() {
             const alertBox = document.getElementById('authAlert');
             alertBox.style.display = 'none';
+            loadUsage();
 
             try {
                 const res = await fetch('/api/interviews/project-defense/projects', {
@@ -575,7 +609,9 @@
                 document.getElementById('projectsSection').style.display = 'none';
                 document.getElementById('defenseInterviewSection').style.display = 'flex';
                 document.getElementById('defenseInterviewSection').scrollIntoView({ behavior: 'smooth' });
+                loadUsage();
             } catch (err) {
+                loadUsage();
                 alert('Error starting Project Defense: ' + err.message);
             } finally {
                 startBtn.disabled = false;

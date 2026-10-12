@@ -13,6 +13,21 @@ export default function AnalyticsDashboard({
   const [report, setReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState(null);
+  const [usageInfo, setUsageInfo] = useState(null);
+
+  const fetchUsage = useCallback(async () => {
+    try {
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = apiClient
+        ? await apiClient.get('/api/usage/mocks')
+        : await fetch('/api/usage/mocks', { headers }).then(r => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+          });
+      const data = res.data?.data || res.data || res;
+      setUsageInfo(data);
+    } catch (e) {}
+  }, [apiClient, token]);
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
@@ -37,7 +52,8 @@ export default function AnalyticsDashboard({
 
   useEffect(() => {
     fetchAnalytics();
-  }, [fetchAnalytics]);
+    fetchUsage();
+  }, [fetchAnalytics, fetchUsage]);
 
   const loadInterviewReport = async (interviewId) => {
     setSelectedInterviewId(interviewId);
@@ -144,15 +160,36 @@ export default function AnalyticsDashboard({
             Track evaluation metrics, topic proficiency, and progress across sessions
           </p>
         </div>
-        <button
-          onClick={fetchAnalytics}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          Refresh Data
-        </button>
+        <div className="flex items-center gap-3">
+          {usageInfo && (
+            <div className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 ${
+              usageInfo.unlimited
+                ? 'bg-emerald-950/60 border-emerald-700/50 text-emerald-300'
+                : usageInfo.remaining === 0
+                ? 'bg-rose-950/60 border-rose-800 text-rose-300'
+                : 'bg-indigo-950/60 border-indigo-700/50 text-indigo-300'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${
+                usageInfo.unlimited ? 'bg-emerald-400' : usageInfo.remaining === 0 ? 'bg-rose-400' : 'bg-indigo-400'
+              }`}></span>
+              {usageInfo.unlimited
+                ? 'Unlimited Mock Interviews'
+                : `Mock Interviews: ${usageInfo.used} of ${usageInfo.limit} used`}
+            </div>
+          )}
+          <button
+            onClick={() => {
+              fetchAnalytics();
+              fetchUsage();
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Refresh Data
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
