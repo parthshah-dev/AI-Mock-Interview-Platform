@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Analytics & Performance Dashboard - Module 9</title>
+    <style>
+        :root {
+            --bg: #090d16;
+            --surface: #111827;
+            --surface-card: #1f2937;
+            --surface-hover: #374151;
+            --border: #2e384d;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-light: #818cf8;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-sans);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            padding: 2rem 1.5rem;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a5b4fc, #6366f1, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subheading {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+
+        .config-card {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            flex: 1;
+            min-width: 250px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        input {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.65rem 0.85rem;
+            color: var(--text-main);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            border-color: var(--primary-light);
+        }
+
+        .btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 0.65rem 1.25rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            align-self: flex-end;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+
+        .btn-outline:hover {
+            background: var(--surface-hover);
+        }
+
+        .btn-sm {
+            padding: 0.4rem 0.75rem;
+            font-size: 0.78rem;
+        }
+
+        .grid-5 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .metric-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .metric-card .title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .metric-card .value {
+            font-size: 2rem;
+            font-weight: 800;
+            margin: 0.35rem 0;
+        }
+
+        .metric-card .subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .progress-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .progress-label-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+
+        .progress-bar-bg {
+            background: var(--surface-card);
+            border-radius: 999px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+
+        .color-green { color: var(--accent-green); }
+        .bg-green { background-color: var(--accent-green); }
+        .color-blue { color: var(--accent-blue); }
+        .bg-blue { background-color: var(--accent-blue); }
+        .color-amber { color: var(--accent-amber); }
+        .bg-amber { background-color: var(--accent-amber); }
+        .color-red { color: var(--accent-red); }
+        .bg-red { background-color: var(--accent-red); }
+
+        .topics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+        }
+
+        .topic-pill-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .topic-pill-card .top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+
+        .badge-strong {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid #10b981;
+        }
+
+        .badge-practice {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            border: 1px solid #f59e0b;
+        }
+
+        .badge-priority {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid #ef4444;
+        }
+
+        .bullet-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .bullet-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            font-size: 0.88rem;
+            line-height: 1.4;
+            color: #d1d5db;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        th {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tr:hover td {
+            background-color: var(--surface-card);
+        }
+
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            max-width: 800px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 180px;
+            position: relative;
+        }
+
+        svg.trend-chart {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .alert-box {
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+
+        .alert-warning {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid #f59e0b;
+            color: #fcd34d;
+        }
+
+        .alert-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid #ef4444;
+            color: #fca5a5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Module 9: Interview Analytics & Performance</h1>
+                <p class="subheading">Deterministic assessment analytics derived from evaluated turns and rubrics</p>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-outline" onclick="fetchDashboard()">Refresh</button>
+            </div>
+        </header>
+
+        <section class="config-card">
+            <div class="form-row">
+                <div class="form-group" style="flex: 3;">
+                    <label for="authToken">JWT Authentication Bearer Token</label>
+                    <input type="text" id="authToken" placeholder="Paste your JWT Bearer token here (without 'Bearer ')" />
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="singleInterviewId">Test Single Interview Report</label>
+                    <input type="number" id="singleInterviewId" placeholder="e.g. 1" />
+                </div>
+                <div style="display: flex; gap: 0.5rem; align-items: flex-end;">
+                    <button class="btn" onclick="fetchDashboard()">Load Analytics</button>
+                    <button class="btn btn-outline" onclick="fetchSingleReport()">Get Report</button>
+                </div>
+            </div>
+            <div id="statusAlert" style="display: none;" class="alert-box"></div>
+        </section>
+
+        <section class="grid-5">
+            <div class="metric-card">
+                <div class="title">Total Sessions</div>
+                <div class="value" id="valTotalInterviews">0</div>
+                <div class="subtitle" id="valInterviewBreakdown">0 completed • 0 in-progress</div>
+            </div>
+            <div class="metric-card">
+                <div class="title">Average Score</div>
+                <div class="value" id="valAverageScore">N/A</div>
+                <div class="subtitle">Composite 4-factor average</div>
+            </div>
+            <div class="metric-card">
+                <div class="title">Best Score</div>
+                <div class="value" id="valBestScore">N/A</div>
+                <div class="subtitle">Top performance achieved</div>
+            </div>
+            <div class="metric-card">
+                <div class="title">Latest Score</div>
+                <div class="value" id="valLatestScore">N/A</div>
+                <div class="subtitle">Most recent evaluated session</div>
+            </div>
+            <div class="metric-card">
+                <div class="title">Evaluations</div>
+                <div class="value" id="valEvaluatedQuestions">0</div>
+                <div class="subtitle" id="valTotalQuestions">of 0 questions evaluated</div>
+            </div>
+        </section>
+
+        <section class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Performance Trend</div>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Chronological scores</span>
+                </div>
+                <div id="trendChartContainer" class="chart-container">
+                    <p id="emptyTrendMsg" style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding-top: 4rem;">
+                        No evaluated interview scores available yet.
+                    </p>
+                    <svg id="trendSvg" class="trend-chart" style="display: none;"></svg>
+                </div>
+                <div id="trendLabels" style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); overflow-x: auto; padding-top: 0.5rem;"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Core Dimensions (Rubric)</div>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Weighted criteria</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 1rem; padding-top: 0.5rem;">
+                    <div class="progress-group">
+                        <div class="progress-label-row">
+                            <span>Technical Accuracy (40%)</span>
+                            <span id="scoreTechnical" style="font-weight: 700;">N/A</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div id="barTechnical" class="progress-bar-fill bg-blue" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="progress-group">
+                        <div class="progress-label-row">
+                            <span>Completeness (25%)</span>
+                            <span id="scoreCompleteness" style="font-weight: 700;">N/A</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div id="barCompleteness" class="progress-bar-fill bg-blue" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="progress-group">
+                        <div class="progress-label-row">
+                            <span>Communication (20%)</span>
+                            <span id="scoreCommunication" style="font-weight: 700;">N/A</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div id="barCommunication" class="progress-bar-fill bg-blue" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="progress-group">
+                        <div class="progress-label-row">
+                            <span>Relevance (15%)</span>
+                            <span id="scoreRelevance" style="font-weight: 700;">N/A</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div id="barRelevance" class="progress-bar-fill bg-blue" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title">Topic-Wise Performance</div>
+                <span style="font-size: 0.75rem; color: var(--text-muted);">Grounded in interview rubrics</span>
+            </div>
+            <div id="topicsContainer" class="topics-grid">
+                <p style="color: var(--text-muted); font-size: 0.85rem;">No evaluated topics found.</p>
+            </div>
+        </section>
+
+        <section class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title" style="color: var(--accent-green);">Recurring Strengths</div>
+                </div>
+                <ul id="strengthsList" class="bullet-list">
+                    <li style="color: var(--text-muted);">None identified yet.</li>
+                </ul>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title" style="color: var(--accent-amber);">Areas for Growth</div>
+                </div>
+                <ul id="weaknessesList" class="bullet-list">
+                    <li style="color: var(--text-muted);">None identified yet.</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title" style="color: var(--primary-light);">Target Improvement Recommendations</div>
+            </div>
+            <div id="recommendationsContainer" class="topics-grid">
+                <p style="color: var(--text-muted); font-size: 0.85rem;">No recommendations generated yet.</p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title">Interview History</div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Role</th>
+                            <th>Type</th>
+                            <th>Difficulty</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Score</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTbody">
+                        <tr>
+                            <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">No interview records.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div id="reportModal" class="modal-backdrop">
+        <div class="modal">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+                <h2 id="modalTitle" style="font-size: 1.25rem;">Interview Assessment Report</h2>
+                <button class="btn btn-outline btn-sm" onclick="closeModal()">✕ Close</button>
+            </div>
+            <div id="modalContent" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+        </div>
+    </div>
+
+    <script>
+        function showAlert(msg, isError = false) {
+            const box = document.getElementById('statusAlert');
+            box.style.display = 'block';
+            box.className = isError ? 'alert-box alert-error' : 'alert-box alert-warning';
+            box.innerText = msg;
+        }
+
+        function clearAlert() {
+            document.getElementById('statusAlert').style.display = 'none';
+        }
+
+        function getAuthHeader() {
+            const token = document.getElementById('authToken').value.trim();
+            return token ? { 'Authorization': 'Bearer ' + token } : {};
+        }
+
+        function formatScore(val) {
+            if (val === null || val === undefined) return 'N/A';
+            return Number(val).toFixed(1);
+        }
+
+        function getScoreColor(val) {
+            if (val === null || val === undefined) return 'var(--text-muted)';
+            if (val >= 80) return 'var(--accent-green)';
+            if (val >= 65) return 'var(--accent-blue)';
+            if (val >= 50) return 'var(--accent-amber)';
+            return 'var(--accent-red)';
+        }
+
+        async function fetchDashboard() {
+            clearAlert();
+            try {
+                const res = await fetch('/api/analytics/me', {
+                    headers: getAuthHeader()
+                });
+                if (!res.ok) {
+                    if (res.status === 401 || res.status === 403) {
+                        showAlert('Authentication failed: Please supply a valid JWT Bearer token.', true);
+                        return;
+                    }
+                    throw new Error('Server responded with HTTP ' + res.status);
+                }
+                const json = await res.json();
+                const data = json.data || json;
+                renderDashboard(data);
+            } catch (err) {
+                showAlert('Failed to fetch analytics: ' + err.message, true);
+            }
+        }
+
+        function renderDashboard(data) {
+            const sum = data.summary || {};
+            document.getElementById('valTotalInterviews').innerText = sum.totalInterviews ?? 0;
+            document.getElementById('valInterviewBreakdown').innerText = 
+                `${sum.completedInterviews ?? 0} completed • ${sum.inProgressInterviews ?? 0} active`;
+            
+            const avgEl = document.getElementById('valAverageScore');
+            avgEl.innerText = sum.averageScore !== null && sum.averageScore !== undefined ? formatScore(sum.averageScore) : 'N/A';
+            avgEl.style.color = getScoreColor(sum.averageScore);
+
+            const bestEl = document.getElementById('valBestScore');
+            bestEl.innerText = sum.bestScore !== null && sum.bestScore !== undefined ? formatScore(sum.bestScore) : 'N/A';
+            bestEl.style.color = getScoreColor(sum.bestScore);
+
+            const latestEl = document.getElementById('valLatestScore');
+            latestEl.innerText = sum.latestScore !== null && sum.latestScore !== undefined ? formatScore(sum.latestScore) : 'N/A';
+            latestEl.style.color = getScoreColor(sum.latestScore);
+
+            document.getElementById('valEvaluatedQuestions').innerText = sum.evaluatedQuestions ?? 0;
+            document.getElementById('valTotalQuestions').innerText = `of ${sum.totalQuestions ?? 0} total questions evaluated`;
+
+            const brk = data.scoreBreakdown || {};
+            updateDimension('Technical', brk.technicalAccuracy);
+            updateDimension('Completeness', brk.completeness);
+            updateDimension('Communication', brk.communication);
+            updateDimension('Relevance', brk.relevance);
+
+            renderTrendChart(data.performanceTrend || []);
+            renderTopics(data.topicPerformance || []);
+            renderStrengthsWeaknesses(data.recurringStrengths || [], data.recurringWeaknesses || []);
+            renderRecommendations(data.improvementRecommendations || []);
+            renderHistory(data.history || []);
+        }
+
+        function updateDimension(name, val) {
+            const label = document.getElementById('score' + name);
+            const bar = document.getElementById('bar' + name);
+            if (val !== null && val !== undefined) {
+                label.innerText = formatScore(val) + '%';
+                label.style.color = getScoreColor(val);
+                bar.style.width = Math.min(val, 100) + '%';
+                bar.style.backgroundColor = getScoreColor(val);
+            } else {
+                label.innerText = 'N/A';
+                label.style.color = 'var(--text-muted)';
+                bar.style.width = '0%';
+            }
+        }
+
+        function renderTrendChart(trends) {
+            const svg = document.getElementById('trendSvg');
+            const emptyMsg = document.getElementById('emptyTrendMsg');
+            const labelsContainer = document.getElementById('trendLabels');
+            labelsContainer.innerHTML = '';
+
+            if (!trends || trends.length === 0) {
+                svg.style.display = 'none';
+                emptyMsg.style.display = 'block';
+                return;
+            }
+
+            emptyMsg.style.display = 'none';
+            svg.style.display = 'block';
+            svg.innerHTML = '';
+
+            const w = 450;
+            const h = 140;
+            svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+            let gridLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            gridLine.setAttribute('x1', '0');
+            gridLine.setAttribute('y1', h.toString());
+            gridLine.setAttribute('x2', w.toString());
+            gridLine.setAttribute('y2', h.toString());
+            gridLine.setAttribute('stroke', '#374151');
+            gridLine.setAttribute('stroke-width', '1');
+            svg.appendChild(gridLine);
+
+            const points = [];
+            trends.forEach((t, idx) => {
+                const x = trends.length === 1 ? w / 2 : (idx / (trends.length - 1)) * (w - 40) + 20;
+                const score = t.score !== null ? t.score : 0;
+                const y = h - (score / 100) * (h - 20) - 10;
+                points.push(`${x},${y}`);
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', x.toString());
+                circle.setAttribute('cy', y.toString());
+                circle.setAttribute('r', '5');
+                circle.setAttribute('fill', '#818cf8');
+                circle.setAttribute('stroke', '#312e81');
+                circle.setAttribute('stroke-width', '2');
+                circle.style.cursor = 'pointer';
+                circle.onclick = () => openReportModal(t.interviewId);
+                svg.appendChild(circle);
+
+                const lbl = document.createElement('div');
+                lbl.style.cursor = 'pointer';
+                lbl.innerHTML = `<b style="color: ${getScoreColor(t.score)}">${formatScore(t.score)}</b><br/>${t.date || '#' + t.interviewId}`;
+                lbl.onclick = () => openReportModal(t.interviewId);
+                labelsContainer.appendChild(lbl);
+            });
+
+            if (points.length > 1) {
+                const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                polyline.setAttribute('fill', 'none');
+                polyline.setAttribute('stroke', '#6366f1');
+                polyline.setAttribute('stroke-width', '3');
+                polyline.setAttribute('stroke-linecap', 'round');
+                polyline.setAttribute('stroke-linejoin', 'round');
+                polyline.setAttribute('points', points.join(' '));
+                svg.insertBefore(polyline, svg.firstChild);
+            }
+        }
+
+        function renderTopics(topics) {
+            const container = document.getElementById('topicsContainer');
+            container.innerHTML = '';
+            if (!topics || topics.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.85rem;">No evaluated topics found.</p>';
+                return;
+            }
+
+            topics.forEach(t => {
+                const card = document.createElement('div');
+                card.className = 'topic-pill-card';
+                let badgeClass = 'badge-practice';
+                if (t.performanceClassification === 'STRONG') badgeClass = 'badge-strong';
+                else if (t.performanceClassification === 'HIGH_PRIORITY_IMPROVEMENT') badgeClass = 'badge-priority';
+
+                card.innerHTML = `
+                    <div class="top">
+                        <span style="font-weight: 600; font-size: 0.9rem;">${t.topic}</span>
+                        <span class="badge ${badgeClass}">${(t.performanceClassification || 'EVALUATED').replace('_', ' ')}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                        <span style="font-size: 1.5rem; font-weight: 700; color: ${getScoreColor(t.score)}">${formatScore(t.score)}%</span>
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">${t.questionCount} question(s)</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderStrengthsWeaknesses(strengths, weaknesses) {
+            const sList = document.getElementById('strengthsList');
+            sList.innerHTML = '';
+            if (strengths && strengths.length > 0) {
+                strengths.forEach(s => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span style="color: var(--accent-green)">✓</span> <span>${s}</span>`;
+                    sList.appendChild(li);
+                });
+            } else {
+                sList.innerHTML = '<li style="color: var(--text-muted);">None identified yet.</li>';
+            }
+
+            const wList = document.getElementById('weaknessesList');
+            wList.innerHTML = '';
+            if (weaknesses && weaknesses.length > 0) {
+                weaknesses.forEach(w => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span style="color: var(--accent-amber)">!</span> <span>${w}</span>`;
+                    wList.appendChild(li);
+                });
+            } else {
+                wList.innerHTML = '<li style="color: var(--text-muted);">None identified yet.</li>';
+            }
+        }
+
+        function renderRecommendations(recs) {
+            const container = document.getElementById('recommendationsContainer');
+            container.innerHTML = '';
+            if (!recs || recs.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.85rem;">No recommendations generated yet.</p>';
+                return;
+            }
+
+            recs.forEach(r => {
+                const card = document.createElement('div');
+                card.className = 'topic-pill-card';
+                card.innerHTML = `
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="font-weight: 700; color: #fff;">${r.topic}</span>
+                        ${r.score !== null && r.score !== undefined ? `<span style="font-size: 0.85rem; font-weight: 700; color: ${getScoreColor(r.score)}">${formatScore(r.score)}%</span>` : ''}
+                    </div>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">${r.reason}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderHistory(list) {
+            const tbody = document.getElementById('historyTbody');
+            tbody.innerHTML = '';
+            if (!list || list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">No interview records.</td></tr>';
+                return;
+            }
+
+            list.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><b>#${item.interviewId}</b></td>
+                    <td>${item.role || 'Interview'}</td>
+                    <td>${item.interviewType || 'TECHNICAL'}</td>
+                    <td>${item.difficulty || 'MEDIUM'}</td>
+                    <td><span style="font-weight: 600; font-size: 0.75rem; color: ${item.status === 'COMPLETED' ? 'var(--accent-green)' : 'var(--accent-blue)'}">${item.status}</span></td>
+                    <td style="color: var(--text-muted); font-size: 0.8rem;">${item.date || 'N/A'}</td>
+                    <td style="font-weight: 700; color: ${getScoreColor(item.overallScore)}">${item.overallScore !== null ? formatScore(item.overallScore) + '%' : 'Pending'}</td>
+                    <td><button class="btn btn-outline btn-sm" onclick="openReportModal(${item.interviewId})">View Report</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function fetchSingleReport() {
+            const id = document.getElementById('singleInterviewId').value.trim();
+            if (!id) {
+                showAlert('Please enter an Interview ID.', true);
+                return;
+            }
+            openReportModal(id);
+        }
+
+        async function openReportModal(interviewId) {
+            const modal = document.getElementById('reportModal');
+            const title = document.getElementById('modalTitle');
+            const content = document.getElementById('modalContent');
+
+            title.innerText = `Interview Assessment Report #${interviewId}`;
+            content.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading report...</p>';
+            modal.style.display = 'flex';
+
+            try {
+                const res = await fetch(`/api/interviews/${interviewId}/report`, {
+                    headers: getAuthHeader()
+                });
+                if (!res.ok) {
+                    throw new Error(`Failed to load report (HTTP ${res.status})`);
+                }
+                const json = await res.json();
+                const report = json.data || json;
+                renderReportModal(report);
+            } catch (err) {
+                content.innerHTML = `<div class="alert-box alert-error">${err.message}</div>`;
+            }
+        }
+
+        function renderReportModal(r) {
+            const content = document.getElementById('modalContent');
+            content.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--surface-card); padding: 1rem; border-radius: 8px;">
+                    <div>
+                        <h3 style="font-size: 1.1rem; color: #fff;">${r.role}</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted);">${r.interviewType} • ${r.difficulty} • Status: ${r.status}</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Overall Score</span>
+                        <div style="font-size: 1.75rem; font-weight: 800; color: ${getScoreColor(r.overallScore)}">
+                            ${r.overallScore !== null ? formatScore(r.overallScore) + '%' : 'Incomplete'}
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;">
+                    <div style="background: var(--surface-card); padding: 0.75rem; border-radius: 6px; text-align: center;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Total Turns</span>
+                        <div style="font-size: 1.25rem; font-weight: 700;">${r.totalQuestions}</div>
+                    </div>
+                    <div style="background: var(--surface-card); padding: 0.75rem; border-radius: 6px; text-align: center;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Evaluated</span>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--accent-green);">${r.evaluatedQuestions}</div>
+                    </div>
+                    <div style="background: var(--surface-card); padding: 0.75rem; border-radius: 6px; text-align: center;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Pending</span>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--accent-amber);">${r.pendingEvaluations ?? 0}</div>
+                    </div>
+                </div>
+
+                ${r.pendingEvaluations > 0 ? `
+                    <div class="alert-box alert-warning">
+                        Evaluation in progress for ${r.pendingEvaluations} answer(s). Score shown is provisional.
+                    </div>
+                ` : ''}
+
+                ${r.scoreBreakdown ? `
+                    <div style="background: var(--surface-card); padding: 1rem; border-radius: 8px;">
+                        <h4 style="font-size: 0.9rem; margin-bottom: 0.75rem;">Score Breakdown</h4>
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; text-align: center;">
+                            <div><span style="font-size: 0.75rem; color: var(--text-muted);">Technical</span><br/><b style="color: ${getScoreColor(r.scoreBreakdown.technicalAccuracy)}">${formatScore(r.scoreBreakdown.technicalAccuracy)}%</b></div>
+                            <div><span style="font-size: 0.75rem; color: var(--text-muted);">Completeness</span><br/><b style="color: ${getScoreColor(r.scoreBreakdown.completeness)}">${formatScore(r.scoreBreakdown.completeness)}%</b></div>
+                            <div><span style="font-size: 0.75rem; color: var(--text-muted);">Communication</span><br/><b style="color: ${getScoreColor(r.scoreBreakdown.communication)}">${formatScore(r.scoreBreakdown.communication)}%</b></div>
+                            <div><span style="font-size: 0.75rem; color: var(--text-muted);">Relevance</span><br/><b style="color: ${getScoreColor(r.scoreBreakdown.relevance)}">${formatScore(r.scoreBreakdown.relevance)}%</b></div>
+                        </div>
+                    </div>
+                ` : ''}
+
+                ${r.topicPerformance && r.topicPerformance.length > 0 ? `
+                    <div style="background: var(--surface-card); padding: 1rem; border-radius: 8px;">
+                        <h4 style="font-size: 0.9rem; margin-bottom: 0.75rem;">Topic Performance</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem;">
+                            ${r.topicPerformance.map(tp => `
+                                <div style="background: var(--surface); padding: 0.6rem; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="font-size: 0.85rem;">${tp.topic} (${tp.questionCount})</span>
+                                    <b style="color: ${getScoreColor(tp.score)}">${formatScore(tp.score)}%</b>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div style="background: var(--surface-card); padding: 1rem; border-radius: 8px;">
+                        <h4 style="font-size: 0.85rem; color: var(--accent-green); margin-bottom: 0.5rem;">Strengths</h4>
+                        <ul class="bullet-list">
+                            ${r.strengths && r.strengths.length > 0 ? r.strengths.map(s => `<li>• ${s}</li>`).join('') : '<li style="color: var(--text-muted);">None</li>'}
+                        </ul>
+                    </div>
+                    <div style="background: var(--surface-card); padding: 1rem; border-radius: 8px;">
+                        <h4 style="font-size: 0.85rem; color: var(--accent-amber); margin-bottom: 0.5rem;">Weaknesses</h4>
+                        <ul class="bullet-list">
+                            ${r.weaknesses && r.weaknesses.length > 0 ? r.weaknesses.map(w => `<li>• ${w}</li>`).join('') : '<li style="color: var(--text-muted);">None</li>'}
+                        </ul>
+                    </div>
+                </div>
+
+                ${r.improvementRecommendations && r.improvementRecommendations.length > 0 ? `
+                    <div style="background: var(--surface-card); padding: 1rem; border-radius: 8px;">
+                        <h4 style="font-size: 0.85rem; color: var(--primary-light); margin-bottom: 0.5rem;">Recommendations</h4>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            ${r.improvementRecommendations.map(rec => `
+                                <div style="font-size: 0.82rem; background: var(--surface); padding: 0.5rem; border-radius: 6px;">
+                                    <b>${rec.topic}</b>: <span style="color: var(--text-muted);">${rec.reason}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        function closeModal() {
+            document.getElementById('reportModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('reportModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        };
+    </script>
+</body>
+</html>

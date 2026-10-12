@@ -22,4 +22,8 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
     @Modifying
     @Query("UPDATE InterviewSession s SET s.status = 'ABANDONED', s.completedAt = :now WHERE s.status = 'IN_PROGRESS' AND COALESCE(s.updatedAt, s.createdAt, s.startedAt) < :cutoffTime")
     int autoAbandonStaleSessions(@Param("cutoffTime") LocalDateTime cutoffTime, @Param("now") LocalDateTime now);
+
+    List<InterviewSession> findAllByUserIdOrderByCreatedAtAsc(Long userId);
+
+    List<InterviewSession> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 }

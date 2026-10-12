@@ -17,6 +17,8 @@ import com.example.ai_interview_platform.interview.dto.TurnSubmitRequest;
 import com.example.ai_interview_platform.interview.dto.TurnSubmitResponse;
 import com.example.ai_interview_platform.interview.service.AdaptiveInterviewService;
 import com.example.ai_interview_platform.interview.service.AnswerEvaluationService;
+import com.example.ai_interview_platform.analytics.dto.InterviewReportResponse;
+import com.example.ai_interview_platform.analytics.service.InterviewAnalyticsService;
 import com.example.ai_interview_platform.interview.service.VoiceInterviewService;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +33,7 @@ public class InterviewController {
     private final InterviewInitializationService initializationService;
     private final AnswerEvaluationService evaluationService;
     private final VoiceInterviewService voiceInterviewService;
+    private final InterviewAnalyticsService analyticsService;
 
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<StartInterviewResponse>> startInterview(
@@ -97,5 +100,14 @@ public class InterviewController {
 
         EvaluationResponse response = evaluationService.getEvaluationForTurn(id, turnNumber, userPrincipal.getId());
         return ResponseEntity.ok(ApiResponse.success("Evaluation retrieved successfully", response));
+    }
+
+    @GetMapping("/{id}/report")
+    public ResponseEntity<ApiResponse<InterviewReportResponse>> getInterviewReport(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        InterviewReportResponse report = analyticsService.getInterviewReport(id, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Interview report retrieved successfully", report));
     }
 }

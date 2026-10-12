@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personalized Practice Engine - Module 10</title>
+    <style>
+        :root {
+            --bg: #090d16;
+            --surface: #111827;
+            --surface-card: #1f2937;
+            --surface-hover: #374151;
+            --border: #2e384d;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-sans);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            padding: 2rem 1.5rem;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 1.65rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a5b4fc, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subheading {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 0.2rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            flex: 1;
+            min-width: 220px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        input, select, textarea {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.65rem 0.85rem;
+            color: var(--text-main);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--primary);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+            line-height: 1.5;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 0.65rem 1.25rem;
+            font-size: 0.88rem;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+
+        .btn-outline:hover:not(:disabled) {
+            background: var(--surface-hover);
+        }
+
+        .btn-sm {
+            padding: 0.35rem 0.65rem;
+            font-size: 0.78rem;
+        }
+
+        .alert-box {
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            display: none;
+        }
+
+        .alert-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid #ef4444;
+            color: #fca5a5;
+        }
+
+        .alert-success {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid #10b981;
+            color: #86efac;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .metric-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.85rem;
+            text-align: center;
+        }
+
+        .metric-card .label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .metric-card .val {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            padding: 0.2rem 0.55rem;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .tag-topic {
+            background: rgba(99, 102, 241, 0.2);
+            color: #a5b4fc;
+            border: 1px solid #6366f1;
+        }
+
+        .bullet-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .bullet-list li {
+            font-size: 0.85rem;
+            color: #d1d5db;
+            line-height: 1.4;
+        }
+
+        .model-answer-box {
+            background: var(--surface-card);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 8px 8px 0;
+            padding: 0.85rem 1rem;
+            font-size: 0.85rem;
+            color: #e2e8f0;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        th {
+            text-align: left;
+            padding: 0.6rem 0.75rem;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 0.7rem 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tr:hover td {
+            background-color: var(--surface-card);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Module 10: Personalized Practice Engine</h1>
+                <p class="subheading">Targeted question generation and synchronous AI answer evaluation</p>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-outline btn-sm" onclick="fetchHistory()">Refresh History</button>
+            </div>
+        </header>
+
+        <section class="card">
+            <div class="form-row">
+                <div class="form-group" style="flex: 2;">
+                    <label for="jwtToken">JWT Access Token</label>
+                    <input type="text" id="jwtToken" placeholder="Paste your JWT Bearer token here (without 'Bearer ')" />
+                </div>
+            </div>
+            <div id="statusAlert" class="alert-box"></div>
+        </section>
+
+        <section id="configSection" class="card">
+            <h2 style="font-size: 1.1rem; font-weight: 600;">1. Start Mini-Practice Session</h2>
+            <div class="form-row">
+                <div class="form-group" style="flex: 2;">
+                    <label for="practiceTopic">Focus Topic</label>
+                    <input type="text" id="practiceTopic" placeholder="e.g. System Design, Spring Boot, SQL, Redis" value="System Design" />
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="qCount">Questions Count</label>
+                    <select id="qCount">
+                        <option value="3">3 Questions</option>
+                        <option value="5" selected>5 Questions</option>
+                        <option value="7">7 Questions</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="sourceInterviewId">Source Interview ID (Optional)</label>
+                    <input type="number" id="sourceInterviewId" placeholder="e.g. 1" />
+                </div>
+                <div style="align-self: flex-end;">
+                    <button id="btnGenerate" class="btn" onclick="startPractice()">Generate Practice →</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="activePracticeSection" class="card" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+                <div>
+                    <span id="activeTopicBadge" class="tag tag-topic">Topic</span>
+                    <span id="questionProgressText" style="font-size: 0.85rem; color: var(--text-muted); margin-left: 0.5rem;">Question 1 of 5</span>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="cancelSession()">Exit Practice</button>
+            </div>
+
+            <div>
+                <h3 id="questionText" style="font-size: 1.15rem; line-height: 1.5; color: #fff; margin-bottom: 0.5rem;">
+                    Question text will appear here...
+                </h3>
+                <div id="expectedTopicsContainer" style="display: flex; gap: 0.35rem; flex-wrap: wrap;"></div>
+            </div>
+
+            <div id="answerInputGroup" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <label for="answerText">Your Technical Answer</label>
+                <textarea id="answerText" placeholder="Explain your architectural reasoning, trade-offs, algorithms, or details..."></textarea>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Explain clearly as in a real technical interview</span>
+                    <button id="btnSubmitAnswer" class="btn" onclick="submitAnswer()">Submit Answer for Evaluation →</button>
+                </div>
+            </div>
+
+            <div id="feedbackGroup" style="display: none; flex-direction: column; gap: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h4 style="font-size: 1rem; font-weight: 700; color: #fff;">Evaluation Feedback</h4>
+                    <div>
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">Answer Score: </span>
+                        <span id="valAnswerScore" style="font-size: 1.25rem; font-weight: 800; color: var(--accent-green);">0%</span>
+                    </div>
+                </div>
+
+                <div class="grid-4">
+                    <div class="metric-card">
+                        <div class="label">Technical (40%)</div>
+                        <div id="scoreTech" class="val">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">Completeness (25%)</div>
+                        <div id="scoreComp" class="val">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">Communication (20%)</div>
+                        <div id="scoreComm" class="val">0%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">Relevance (15%)</div>
+                        <div id="scoreRel" class="val">0%</div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+                    <div style="background: var(--surface-card); padding: 0.85rem; border-radius: 8px;">
+                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--accent-green); text-transform: uppercase;">Strengths</span>
+                        <ul id="listStrengths" class="bullet-list" style="margin-top: 0.4rem;"></ul>
+                    </div>
+                    <div style="background: var(--surface-card); padding: 0.85rem; border-radius: 8px;">
+                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--accent-amber); text-transform: uppercase;">Gaps to Address</span>
+                        <ul id="listWeaknesses" class="bullet-list" style="margin-top: 0.4rem;"></ul>
+                    </div>
+                </div>
+
+                <div>
+                    <span style="font-size: 0.75rem; font-weight: 700; color: var(--primary); text-transform: uppercase;">Reference Model Answer</span>
+                    <div id="boxIdealAnswer" class="model-answer-box" style="margin-top: 0.4rem;"></div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem;">
+                    <button id="btnContinue" class="btn" onclick="continueToNext()">Continue to Next Question →</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="summarySection" class="card" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+                <div>
+                    <h3 id="summaryTitle" style="font-size: 1.25rem; font-weight: 700; color: #fff;">Practice Summary</h3>
+                    <p id="summarySubtitle" style="font-size: 0.8rem; color: var(--text-muted);">All questions evaluated</p>
+                </div>
+                <div>
+                    <span style="font-size: 0.8rem; color: var(--text-muted); display: block; text-align: right;">Overall Score</span>
+                    <span id="summaryOverallScore" style="font-size: 2rem; font-weight: 800; color: var(--accent-green);">0%</span>
+                </div>
+            </div>
+
+            <div class="grid-4">
+                <div class="metric-card">
+                    <div class="label">Avg Technical</div>
+                    <div id="sumTech" class="val">0%</div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">Avg Completeness</div>
+                    <div id="sumComp" class="val">0%</div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">Avg Communication</div>
+                    <div id="sumComm" class="val">0%</div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">Avg Relevance</div>
+                    <div id="sumRel" class="val">0%</div>
+                </div>
+            </div>
+
+            <div id="summaryQuestionsReview" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+
+            <div style="display: flex; justify-content: space-between; margin-top: 1rem;">
+                <button class="btn btn-outline" onclick="cancelSession()">Start Another Practice Session</button>
+                <button class="btn" onclick="fetchHistory()">View History Below ↓</button>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2 style="font-size: 1.1rem; font-weight: 600;">Practice History</h2>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Topic</th>
+                            <th>Questions</th>
+                            <th>Status</th>
+                            <th>Overall Score</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTbody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Loading history or no records yet...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        let currentSession = null;
+        let currentQuestion = null;
+        let lastEvaluationData = null;
+        let summaryData = null;
+
+        function showAlert(msg, isError = false) {
+            const el = document.getElementById('statusAlert');
+            el.style.display = 'block';
+            el.className = isError ? 'alert-box alert-error' : 'alert-box alert-success';
+            el.innerText = msg;
+        }
+
+        function clearAlert() {
+            document.getElementById('statusAlert').style.display = 'none';
+        }
+
+        function getAuthHeader() {
+            const token = document.getElementById('jwtToken').value.trim();
+            return token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+        }
+
+        function formatScore(val) {
+            if (val === null || val === undefined) return 'N/A';
+            return Number(val).toFixed(1);
+        }
+
+        function getScoreColor(val) {
+            if (val === null || val === undefined) return 'var(--text-muted)';
+            if (val >= 80) return 'var(--accent-green)';
+            if (val >= 65) return '#60a5fa';
+            if (val >= 50) return 'var(--accent-amber)';
+            return 'var(--accent-red)';
+        }
+
+        async function startPractice() {
+            clearAlert();
+            const topic = document.getElementById('practiceTopic').value.trim();
+            const count = parseInt(document.getElementById('qCount').value, 10);
+            const sourceId = document.getElementById('sourceInterviewId').value.trim();
+
+            if (!topic) {
+                showAlert('Please provide a practice topic.', true);
+                return;
+            }
+
+            const btn = document.getElementById('btnGenerate');
+            btn.disabled = true;
+            btn.innerText = 'Generating with AI...';
+
+            try {
+                const payload = {
+                    topic: topic,
+                    questionCount: count,
+                    sourceInterviewId: sourceId ? parseInt(sourceId, 10) : null
+                };
+
+                const res = await fetch('/api/practice/generate', {
+                    method: 'POST',
+                    headers: getAuthHeader(),
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    const errJson = await res.json().catch(() => ({}));
+                    throw new Error(errJson.message || `Failed to generate practice (HTTP ${res.status})`);
+                }
+
+                const json = await res.json();
+                currentSession = json.data || json;
+                currentQuestion = currentSession.currentQuestion;
+                lastEvaluationData = null;
+                summaryData = null;
+
+                renderActiveQuestion();
+                showAlert('Practice questions generated successfully!');
+                fetchHistory();
+            } catch (err) {
+                showAlert(err.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Generate Practice →';
+            }
+        }
+
+        function renderActiveQuestion() {
+            document.getElementById('configSection').style.display = 'none';
+            document.getElementById('summarySection').style.display = 'none';
+            document.getElementById('activePracticeSection').style.display = 'flex';
+
+            document.getElementById('activeTopicBadge').innerText = currentSession.topic;
+            document.getElementById('questionProgressText').innerText = 
+                `Question ${currentQuestion.questionNumber} of ${currentSession.questionCount}`;
+
+            document.getElementById('questionText').innerText = currentQuestion.questionText;
+
+            const topicsDiv = document.getElementById('expectedTopicsContainer');
+            topicsDiv.innerHTML = '';
+            if (currentQuestion.expectedAnswerTopics && currentQuestion.expectedAnswerTopics.length > 0) {
+                currentQuestion.expectedAnswerTopics.forEach(t => {
+                    const s = document.createElement('span');
+                    s.style.fontSize = '0.75rem';
+                    s.style.background = '#1f2937';
+                    s.style.padding = '0.2rem 0.5rem';
+                    s.style.borderRadius = '4px';
+                    s.style.color = '#cbd5e1';
+                    s.innerText = t;
+                    topicsDiv.appendChild(s);
+                });
+            }
+
+            document.getElementById('answerText').value = '';
+            document.getElementById('answerInputGroup').style.display = 'flex';
+            document.getElementById('feedbackGroup').style.display = 'none';
+            document.getElementById('btnSubmitAnswer').disabled = false;
+            document.getElementById('btnSubmitAnswer').innerText = 'Submit Answer for Evaluation →';
+        }
+
+        async function submitAnswer() {
+            clearAlert();
+            const ans = document.getElementById('answerText').value.trim();
+            if (!ans || ans.length < 2) {
+                showAlert('Please write a technical answer before submitting.', true);
+                return;
+            }
+
+            const btn = document.getElementById('btnSubmitAnswer');
+            btn.disabled = true;
+            btn.innerText = 'Evaluating with AI...';
+
+            try {
+                const payload = {
+                    practiceSessionId: currentSession.id,
+                    questionId: currentQuestion.id,
+                    answerText: ans
+                };
+
+                const res = await fetch('/api/practice/evaluate', {
+                    method: 'POST',
+                    headers: getAuthHeader(),
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    const errJson = await res.json().catch(() => ({}));
+                    throw new Error(errJson.message || `Evaluation failed (HTTP ${res.status})`);
+                }
+
+                const json = await res.json();
+                const evalResp = json.data || json;
+                lastEvaluationData = evalResp.evaluatedQuestion;
+
+                if (evalResp.isSessionCompleted) {
+                    summaryData = evalResp.summary;
+                } else {
+                    currentQuestion = evalResp.nextQuestion;
+                }
+
+                renderFeedback(evalResp);
+            } catch (err) {
+                showAlert(err.message, true);
+                btn.disabled = false;
+                btn.innerText = 'Submit Answer for Evaluation →';
+            }
+        }
+
+        function renderFeedback(evalResp) {
+            document.getElementById('answerInputGroup').style.display = 'none';
+            const fg = document.getElementById('feedbackGroup');
+            fg.style.display = 'flex';
+
+            const eq = evalResp.evaluatedQuestion;
+            const scoreEl = document.getElementById('valAnswerScore');
+            scoreEl.innerText = formatScore(eq.compositeScore) + '%';
+            scoreEl.style.color = getScoreColor(eq.compositeScore);
+
+            setMetric('scoreTech', eq.technicalScore);
+            setMetric('scoreComp', eq.completenessScore);
+            setMetric('scoreComm', eq.communicationScore);
+            setMetric('scoreRel', eq.relevanceScore);
+
+            const sList = document.getElementById('listStrengths');
+            sList.innerHTML = '';
+            if (eq.strengths && eq.strengths.length > 0) {
+                eq.strengths.forEach(s => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span style="color: var(--accent-green)">✓</span> ${s}`;
+                    sList.appendChild(li);
+                });
+            } else {
+                sList.innerHTML = '<li style="color: var(--text-muted);">None noted</li>';
+            }
+
+            const wList = document.getElementById('listWeaknesses');
+            wList.innerHTML = '';
+            if (eq.weaknesses && eq.weaknesses.length > 0) {
+                eq.weaknesses.forEach(w => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span style="color: var(--accent-amber)">!</span> ${w}`;
+                    wList.appendChild(li);
+                });
+            } else {
+                wList.innerHTML = '<li style="color: var(--text-muted);">None noted</li>';
+            }
+
+            document.getElementById('boxIdealAnswer').innerText = eq.idealAnswer || 'None provided';
+
+            const contBtn = document.getElementById('btnContinue');
+            contBtn.innerText = evalResp.isSessionCompleted ? 'View Final Practice Summary →' : 'Continue to Next Question →';
+        }
+
+        function setMetric(id, val) {
+            const el = document.getElementById(id);
+            el.innerText = formatScore(val) + '%';
+            el.style.color = getScoreColor(val);
+        }
+
+        function continueToNext() {
+            if (summaryData) {
+                renderSummary(summaryData);
+                fetchHistory();
+            } else {
+                renderActiveQuestion();
+            }
+        }
+
+        function renderSummary(sum) {
+            document.getElementById('activePracticeSection').style.display = 'none';
+            const sec = document.getElementById('summarySection');
+            sec.style.display = 'flex';
+
+            document.getElementById('summaryTitle').innerText = `Practice Summary: ${sum.topic}`;
+            document.getElementById('summarySubtitle').innerText = `${sum.evaluatedQuestions} of ${sum.totalQuestions} questions evaluated`;
+
+            const ov = document.getElementById('summaryOverallScore');
+            ov.innerText = formatScore(sum.averageScore) + '%';
+            ov.style.color = getScoreColor(sum.averageScore);
+
+            if (sum.scoreBreakdown) {
+                setMetric('sumTech', sum.scoreBreakdown.technicalAccuracy);
+                setMetric('sumComp', sum.scoreBreakdown.completeness);
+                setMetric('sumComm', sum.scoreBreakdown.communication);
+                setMetric('sumRel', sum.scoreBreakdown.relevance);
+            }
+
+            const qRev = document.getElementById('summaryQuestionsReview');
+            qRev.innerHTML = '';
+            if (sum.questionFeedback) {
+                sum.questionFeedback.forEach(q => {
+                    const card = document.createElement('div');
+                    card.style.background = '#111827';
+                    card.style.padding = '0.85rem';
+                    card.style.borderRadius = '8px';
+                    card.style.border = '1px solid var(--border)';
+                    card.innerHTML = `
+                        <div style="display: flex; justify-content: space-between;">
+                            <b>Q${q.questionNumber}: ${q.questionText}</b>
+                            <b style="color: ${getScoreColor(q.compositeScore)}">${formatScore(q.compositeScore)}%</b>
+                        </div>
+                        <div style="font-size: 0.8rem; color: #cbd5e1; margin-top: 0.4rem; background: #1f2937; padding: 0.5rem; border-radius: 4px;">
+                            <span style="color: var(--text-muted); display: block;">Your Answer:</span>
+                            ${q.candidateAnswer || 'None'}
+                        </div>
+                    `;
+                    qRev.appendChild(card);
+                });
+            }
+        }
+
+        function cancelSession() {
+            currentSession = null;
+            currentQuestion = null;
+            lastEvaluationData = null;
+            summaryData = null;
+            document.getElementById('activePracticeSection').style.display = 'none';
+            document.getElementById('summarySection').style.display = 'none';
+            document.getElementById('configSection').style.display = 'flex';
+        }
+
+        async function fetchHistory() {
+            try {
+                const res = await fetch('/api/practice/history', {
+                    headers: getAuthHeader()
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                const list = json.data || json;
+                renderHistory(Array.isArray(list) ? list : []);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderHistory(list) {
+            const tbody = document.getElementById('historyTbody');
+            tbody.innerHTML = '';
+            if (!list || list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No practice records found.</td></tr>';
+                return;
+            }
+
+            list.forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><b>#${h.id}</b></td>
+                    <td>${h.topic}</td>
+                    <td>${h.questionCount}</td>
+                    <td><span style="font-weight: 600; color: ${h.status === 'COMPLETED' ? 'var(--accent-green)' : 'var(--primary)'}">${h.status}</span></td>
+                    <td style="font-weight: 700; color: ${getScoreColor(h.overallScore)}">${formatScore(h.overallScore)}%</td>
+                    <td style="font-size: 0.75rem; color: var(--text-muted);">${h.createdAt ? h.createdAt.substring(0, 10) : 'N/A'}</td>
+                    <td><button class="btn btn-outline btn-sm" onclick="loadSessionDetails(${h.id})">Open</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function loadSessionDetails(sessionId) {
+            try {
+                const res = await fetch(`/api/practice/${sessionId}`, {
+                    headers: getAuthHeader()
+                });
+                if (!res.ok) {
+                    showAlert('Failed to load session details', true);
+                    return;
+                }
+                const json = await res.json();
+                const s = json.data || json;
+                currentSession = s;
+
+                if (s.status === 'COMPLETED' && s.summary) {
+                    summaryData = s.summary;
+                    renderSummary(s.summary);
+                } else {
+                    currentQuestion = s.currentQuestion;
+                    renderActiveQuestion();
+                }
+            } catch (err) {
+                showAlert(err.message, true);
+            }
+        }
+
+        fetchHistory();
+    </script>
+</body>
+</html>

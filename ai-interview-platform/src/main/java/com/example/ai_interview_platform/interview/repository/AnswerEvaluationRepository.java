@@ -17,4 +17,7 @@ public interface AnswerEvaluationRepository extends JpaRepository<AnswerEvaluati
 
     @Query("SELECT e FROM AnswerEvaluation e JOIN FETCH e.interviewTurn t WHERE t.session.id = :sessionId ORDER BY t.turnNumber ASC")
     List<AnswerEvaluation> findAllBySessionIdWithTurnOrderByTurnNumberAsc(@Param("sessionId") Long sessionId);
+
+    @Query("SELECT e FROM AnswerEvaluation e JOIN FETCH e.interviewTurn t JOIN FETCH t.session s WHERE s.user.id = :userId ORDER BY s.createdAt ASC, t.turnNumber ASC")
+    List<AnswerEvaluation> findAllByUserIdWithTurn(@Param("userId") Long userId);
 }
