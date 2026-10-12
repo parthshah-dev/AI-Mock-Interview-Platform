@@ -21,7 +21,12 @@ import com.example.ai_interview_platform.match.entity.MatchReport;
 import com.example.ai_interview_platform.match.repository.MatchReportRepository;
 import com.example.ai_interview_platform.repository.UserRepository;
 import com.example.ai_interview_platform.resume.entity.Resume;
+import com.example.ai_interview_platform.resume.entity.ResumeProject;
+import com.example.ai_interview_platform.resume.repository.ResumeProjectRepository;
 import com.example.ai_interview_platform.resume.repository.ResumeRepository;
+import com.example.ai_interview_platform.interview.dto.StartProjectDefenseRequest;
+import com.example.ai_interview_platform.interview.dto.ProjectDefenseSummaryDto;
+import com.example.ai_interview_platform.interview.enums.InterviewType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -29,6 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -40,6 +47,7 @@ public class InterviewInitializationService {
     private final InterviewRubricRepository rubricRepository;
     private final InterviewTurnRepository turnRepository;
     private final ResumeRepository resumeRepository;
+    private final ResumeProjectRepository resumeProjectRepository;
     private final JobDescriptionRepository jobRepository;
     private final MatchReportRepository matchRepository;
     private final UserRepository userRepository;
@@ -127,5 +135,93 @@ public class InterviewInitializationService {
         InterviewSession session = sessionRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Interview session not found or unauthorized"));
         return modelMapper.map(session, InterviewSessionResponse.class);
+    }
+
+    @Transactional
+    public StartInterviewResponse startProjectDefenseInterview(StartProjectDefenseRequest request, Long userId) {
+        boolean hasActiveSession = timeoutService.cleanupStaleSessionForUser(userId);
+        if (hasActiveSession) {
+            throw new BadRequestException("An interview session is already in progress.");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Resume resume = resumeRepository.findByIdAndUserId(request.getResumeId(), userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Resume not found or unauthorized"));
+
+        ResumeProject project = resumeProjectRepository.findByIdAndResumeId(request.getProjectId(), request.getResumeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found or does not belong to the supplied resume"));
+
+        if (project.getName() == null || project.getName().trim().isEmpty()) {
+            throw new BadRequestException("Selected project has invalid or missing name.");
+        }
+
+        int qCount = request.getQuestionCount() != null ? Math.min(Math.max(request.getQuestionCount(), 3), 15) : 5;
+
+        log.info("Project Defense interview initialization started for user {} on project {}", userId, project.getName());
+
+        InterviewStrategyAIResponse strategy = strategyService.generateProjectDefenseStrategy(project, resume, request);
+
+        InterviewSession session = InterviewSession.builder()
+                .user(user)
+                .resume(resume)
+                .resumeProject(project)
+                .jobDescription(null)
+                .matchReport(null)
+                .role("Project Defense: " + project.getName())
+                .difficulty(request.getDifficulty())
+                .interviewType(InterviewType.PROJECT_DEFENSE)
+                .questionCount(qCount)
+                .currentTurn(1)
+                .status(SessionStatus.IN_PROGRESS)
+                .startedAt(LocalDateTime.now())
+                .build();
+
+        session = sessionRepository.save(session);
+
+        InterviewRubric rubric = new InterviewRubric();
+        rubric.setSession(session);
+        if (strategy.getRubric() != null) {
+            strategy.getRubric().forEach(r -> rubric.getTopics().add(new RubricTopic(r.getTopic(), r.getWeight())));
+        }
+        rubricRepository.save(rubric);
+
+        InterviewTurn firstTurn = InterviewTurn.builder()
+                .session(session)
+                .turnNumber(1)
+                .questionText(strategy.getFirstQuestion().getQuestion())
+                .build();
+        if (strategy.getFirstQuestion().getExpectedAnswerTopics() != null) {
+            firstTurn.getExpectedAnswerTopics().addAll(strategy.getFirstQuestion().getExpectedAnswerTopics());
+        }
+        turnRepository.save(firstTurn);
+
+        log.info("Project Defense interview initialization completed for session {}", session.getId());
+
+        StartInterviewResponse response = new StartInterviewResponse();
+        response.setSessionId(session.getId());
+        response.setRole(session.getRole());
+        response.setDifficulty(session.getDifficulty());
+        response.setInterviewType(session.getInterviewType());
+        response.setQuestionCount(session.getQuestionCount());
+        response.setStatus(session.getStatus());
+        response.setCurrentTurn(session.getCurrentTurn());
+        response.setFirstQuestion(firstTurn.getQuestionText());
+
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProjectDefenseSummaryDto> getProjectsForUser(Long userId) {
+        List<ResumeProject> projects = resumeProjectRepository.findAllByUserId(userId);
+        return projects.stream().map(p -> ProjectDefenseSummaryDto.builder()
+                .projectId(p.getId())
+                .resumeId(p.getResume().getId())
+                .name(p.getName())
+                .description(p.getDescription())
+                .technologies(p.getTechnologies() != null ? new ArrayList<>(p.getTechnologies()) : List.of())
+                .build()
+        ).toList();
     }
 }

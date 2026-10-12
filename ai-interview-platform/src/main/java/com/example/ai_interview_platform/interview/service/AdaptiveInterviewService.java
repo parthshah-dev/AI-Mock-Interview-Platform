@@ -154,6 +154,10 @@ public class AdaptiveInterviewService {
     }
 
     private String buildPrompt(InterviewSession session, List<InterviewTurn> history) {
+        if (session.getInterviewType() == com.example.ai_interview_platform.interview.enums.InterviewType.PROJECT_DEFENSE || session.getResumeProject() != null) {
+            return buildProjectDefenseAdaptivePrompt(session, history);
+        }
+
         Resume resume = session.getResume();
         JobDescription jd = session.getJobDescription();
         MatchReport match = session.getMatchReport();
@@ -167,15 +171,20 @@ public class AdaptiveInterviewService {
             }
         }
 
+        String strongAreas = match != null && match.getStrongAreas() != null ? String.join(", ", match.getStrongAreas()) : "";
+        String weakAreas = match != null && match.getWeakAreas() != null ? String.join(", ", match.getWeakAreas()) : "";
+        String missingSkills = match != null && match.getMissingSkills() != null
+                ? match.getMissingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", "))
+                : "";
+
         return "You are an expert adaptive technical interviewer.\n\n" +
                "Your job is to analyze the candidate's latest answer, the conversation history, and the interview configuration to generate the NEXT question.\n\n" +
                "Configuration:\n" +
                "Role: " + session.getRole() + "\n" +
                "Difficulty: " + session.getDifficulty() + "\n" +
                "Type: " + session.getInterviewType() + "\n\n" +
-               "Candidate Strengths (from Resume Match): " + String.join(", ", match.getStrongAreas()) + "\n" +
-               "Candidate Weaknesses/Missing: " + String.join(", ", match.getWeakAreas()) + ", " + 
-               match.getMissingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", ")) + "\n\n" +
+               "Candidate Strengths (from Resume Match): " + strongAreas + "\n" +
+               "Candidate Weaknesses/Missing: " + weakAreas + ", " + missingSkills + "\n\n" +
                "Conversation History:\n" + historyStr.toString() + "\n" +
                "Task:\n" +
                "Determine whether to DRILL_DOWN into the latest answer or move to the NEXT_TOPIC.\n" +
@@ -194,6 +203,62 @@ public class AdaptiveInterviewService {
                "  \"next_question\": {\n" +
                "    \"interviewer_response\": \"str (A natural, conversational transition/acknowledgment like a real interviewer, e.g. 'Spot on!', or a brief explanation if they didn't know the answer)\",\n" +
                "    \"question\": \"str (the actual next question without the transition part)\",\n" +
+               "    \"expected_answer_topics\": [\"str\"]\n" +
+               "  }\n" +
+               "}";
+    }
+
+    private String buildProjectDefenseAdaptivePrompt(InterviewSession session, List<InterviewTurn> history) {
+        var project = session.getResumeProject();
+        String projName = project != null ? project.getName() : "Candidate Project";
+        String projDesc = project != null && project.getDescription() != null ? project.getDescription() : "None provided";
+        String projTech = project != null && project.getTechnologies() != null ? String.join(", ", project.getTechnologies()) : "None specified";
+
+        InterviewRubric rubric = rubricRepository.findBySessionId(session.getId()).orElse(null);
+        String rubricStr = rubric != null && rubric.getTopics() != null
+                ? rubric.getTopics().stream().map(r -> r.getTopic() + " (" + r.getWeight() + "%)").collect(Collectors.joining(", "))
+                : "Architecture, Implementation, Database, Security, Reliability, Contribution";
+
+        StringBuilder historyStr = new StringBuilder();
+        for (InterviewTurn t : history) {
+            historyStr.append("Turn ").append(t.getTurnNumber()).append(":\n");
+            historyStr.append("Q: ").append(t.getQuestionText()).append("\n");
+            if (t.getAnswerText() != null) {
+                historyStr.append("A: ").append(t.getAnswerText()).append("\n\n");
+            }
+        }
+
+        return "You are an expert technical interviewer conducting a deep, rigorous Project Defense interview.\n\n" +
+               "Your goal is to test whether the candidate genuinely built and understands the project they claim on their resume.\n\n" +
+               "Project Details:\n" +
+               "Name: " + projName + "\n" +
+               "Description: " + projDesc + "\n" +
+               "Technologies: " + projTech + "\n\n" +
+               "Interview Rubric: " + rubricStr + "\n" +
+               "Difficulty: " + session.getDifficulty() + "\n" +
+               "Current Turn: " + (history.size() + 1) + " of " + session.getQuestionCount() + "\n\n" +
+               "Conversation History:\n" + historyStr.toString() + "\n" +
+               "Task:\n" +
+               "Analyze the candidate's latest answer against the project context.\n" +
+               "Determine whether to DRILL_DOWN into their explanation (to verify implementation details, trade-offs, edge cases, failure recovery, security, or concurrency) or move to the NEXT_TOPIC from the rubric.\n\n" +
+               "CRITICAL PROJECT DEFENSE RULES:\n" +
+               "1. Ground questions strictly in the project details and what the candidate has stated.\n" +
+               "2. DO NOT hallucinate or assume unstated features. Ask the candidate to clarify unknown implementation details rather than treating assumptions as facts.\n" +
+               "3. If candidate is vague, challenge gently by asking for technical specifics (e.g. data schemas, transaction boundaries, cache invalidation, API error contracts, indexing).\n" +
+               "4. If candidate claims they didn't implement something, ask how they would design it hypothetically.\n" +
+               "5. Act like a natural human interviewer. In 'interviewer_response', acknowledge their previous answer naturally (e.g. 'That makes sense.', 'Interesting choice.', 'Good explanation of the indexing strategy.').\n" +
+               "6. Do not repeat previously asked questions.\n" +
+               "7. Return ONLY valid JSON matching the schema.\n\n" +
+               "Schema:\n" +
+               "{\n" +
+               "  \"decision\": {\n" +
+               "    \"type\": \"DRILL_DOWN or NEXT_TOPIC\",\n" +
+               "    \"topic\": \"str\",\n" +
+               "    \"reason\": \"str\"\n" +
+               "  },\n" +
+               "  \"next_question\": {\n" +
+               "    \"interviewer_response\": \"str\",\n" +
+               "    \"question\": \"str\",\n" +
                "    \"expected_answer_topics\": [\"str\"]\n" +
                "  }\n" +
                "}";

@@ -19,6 +19,7 @@ public class InterviewHistoryDto {
     private String role;
     private LocalDateTime date;
     private InterviewType interviewType;
+    private String projectName;
     private Difficulty difficulty;
     private SessionStatus status;
     private Double overallScore;

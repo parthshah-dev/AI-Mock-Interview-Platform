@@ -103,6 +103,12 @@ export default function InterviewReportView({
           <p className="text-slate-400 text-sm mt-0.5">
             {report.role} • {report.interviewType} • {report.difficulty}
           </p>
+          {report.projectName && (
+            <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+              Project Under Defense: {report.projectName}
+            </div>
+          )}
         </div>
         <button
           onClick={fetchReport}

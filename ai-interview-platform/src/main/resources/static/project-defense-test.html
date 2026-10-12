@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Defense Interview Engine - Module 11</title>
+    <style>
+        :root {
+            --bg: #090d16;
+            --surface: #111827;
+            --surface-card: #1f2937;
+            --surface-hover: #374151;
+            --border: #2e384d;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-sans);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            padding: 2rem 1.5rem;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 1.65rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a5b4fc, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subheading {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 0.2rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            flex: 1;
+            min-width: 220px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        input, select, textarea {
+            background: #0b0f19;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-main);
+            padding: 0.65rem 0.85rem;
+            font-size: 0.9rem;
+            transition: border-color 0.15s ease;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            padding: 0.65rem 1.25rem;
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background-color: var(--surface-card);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--surface-hover);
+        }
+
+        .btn-danger {
+            background-color: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--accent-red);
+            color: var(--accent-red);
+        }
+
+        .btn-danger:hover {
+            background-color: var(--accent-red);
+            color: white;
+        }
+
+        .btn-success {
+            background-color: var(--accent-green);
+            color: white;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2rem 0.55rem;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-purple {
+            background: rgba(99, 102, 241, 0.15);
+            color: #a5b4fc;
+            border: 1px solid rgba(99, 102, 241, 0.4);
+        }
+
+        .badge-green {
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        .project-card {
+            background: #0b0f19;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .project-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .project-card.selected {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.08);
+            box-shadow: 0 0 0 1px var(--primary);
+        }
+
+        .tech-tag {
+            font-size: 0.7rem;
+            background: #1e293b;
+            color: #cbd5e1;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .section-title {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #1e293b;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #6366f1, #a855f7);
+            transition: width 0.3s ease;
+        }
+
+        .question-box {
+            background: #0b0f19;
+            border-left: 4px solid var(--primary);
+            padding: 1.25rem;
+            border-radius: 0 8px 8px 0;
+            font-size: 1.05rem;
+            line-height: 1.5;
+            color: #e0e7ff;
+        }
+
+        .alert {
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+
+        .alert-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--accent-red);
+            color: #fca5a5;
+        }
+
+        .alert-info {
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid var(--primary);
+            color: #c7d2fe;
+        }
+
+        .score-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .score-item {
+            background: #0b0f19;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+
+        .score-val {
+            font-size: 1.35rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Project Defense Engine</h1>
+                <p class="subheading">Module 11: Deep technical challenge of candidate resume projects</p>
+            </div>
+            <div id="statusBadge" class="badge badge-purple">Engine Ready</div>
+        </header>
+
+        <div class="card">
+            <div class="form-row">
+                <div class="form-group" style="flex: 2;">
+                    <label for="jwtInput">Authentication (Bearer Token)</label>
+                    <input type="password" id="jwtInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+                </div>
+                <div class="form-group" style="align-self: flex-end; flex: 0;">
+                    <button class="btn-primary" onclick="loadProjects()">
+                        Load Extracted Projects
+                    </button>
+                </div>
+            </div>
+            <div id="authAlert" style="display: none;"></div>
+        </div>
+
+        <div id="projectsSection" class="card" style="display: none;">
+            <div class="section-title">
+                <span>Select Project Under Defense</span>
+            </div>
+            <div id="projectsList" class="projects-grid"></div>
+        </div>
+
+        <div id="setupSection" class="card" style="display: none;">
+            <div class="section-title">
+                <span>Configure Project Defense Interview</span>
+            </div>
+            <div style="background: #0b0f19; border: 1px solid var(--border); border-radius: 8px; padding: 1rem;">
+                <h3 id="selectedProjectName" style="color: #818cf8; font-size: 1.1rem; margin-bottom: 0.3rem;"></h3>
+                <p id="selectedProjectDesc" style="color: var(--text-muted); font-size: 0.85rem; line-height: 1.4;"></p>
+                <div id="selectedProjectTech" style="margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.4rem;"></div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="difficultySelect">Defense Rigor (Difficulty)</label>
+                    <select id="difficultySelect">
+                        <option value="HARD" selected>HARD (Concurrency, Scale & Failure)</option>
+                        <option value="MEDIUM">MEDIUM (Design & Trade-offs)</option>
+                        <option value="EASY">EASY (Foundations & Stack)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="questionCountInput">Questions Count (3 - 15)</label>
+                    <input type="number" id="questionCountInput" min="3" max="15" value="5">
+                </div>
+            </div>
+
+            <button class="btn-primary" id="startBtn" onclick="startDefenseInterview()" style="align-self: flex-start;">
+                Initialize Project Defense Interview →
+            </button>
+        </div>
+
+        <div id="defenseInterviewSection" class="card" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <span class="badge badge-purple" id="sessionProjectBadge">Project Defense</span>
+                    <span class="badge badge-green" id="sessionDifficultyBadge">HARD</span>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">
+                    Turn <strong id="currentTurnNum" style="color: white;">1</strong> of <span id="totalQuestionsNum">5</span>
+                </div>
+            </div>
+
+            <div class="progress-bar">
+                <div id="progressFill" class="progress-fill" style="width: 20%;"></div>
+            </div>
+
+            <div class="question-box">
+                <div style="font-size: 0.75rem; text-transform: uppercase; color: #818cf8; margin-bottom: 0.35rem; font-weight: 600;">
+                    Interviewer Question
+                </div>
+                <div id="questionText">Waiting for question...</div>
+            </div>
+
+            <div class="form-group">
+                <label for="answerInput">Your Technical Defense</label>
+                <textarea id="answerInput" rows="5" placeholder="Explain your design, component interactions, failure recovery, security, or implementation details..."></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <button class="btn-secondary" id="voiceToggleBtn" onclick="toggleVoiceRecord()">
+                        🎤 Record Voice
+                    </button>
+                    <span id="recordingTimer" style="display: none; color: var(--accent-red); font-size: 0.85rem; font-weight: 600;">● 00:00</span>
+                    <audio id="audioPreview" controls style="display: none; height: 32px; max-width: 200px;"></audio>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn-danger" onclick="abandonSession()">Abandon</button>
+                    <button class="btn-primary" id="submitTurnBtn" onclick="submitTurn()">Submit Answer →</button>
+                </div>
+            </div>
+
+            <div id="turnAlert" style="display: none;"></div>
+
+            <div id="evalSection" style="display: none; margin-top: 0.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+                <div class="section-title" style="margin-bottom: 0.5rem;">
+                    <span>Turn Evaluation Feedback</span>
+                </div>
+                <div id="evalScores" class="score-grid"></div>
+                <div id="evalStrengths" style="margin-top: 0.75rem; font-size: 0.85rem; color: #6ee7b7;"></div>
+                <div id="evalWeaknesses" style="margin-top: 0.5rem; font-size: 0.85rem; color: #fca5a5;"></div>
+            </div>
+        </div>
+
+        <div id="completedSection" class="card" style="display: none; text-align: center; padding: 2.5rem 1.5rem;">
+            <div style="width: 50px; height: 50px; border-radius: 50%; background: rgba(16, 185, 129, 0.2); color: var(--accent-green); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem auto;">
+                ✓
+            </div>
+            <h2 style="font-size: 1.5rem; margin-bottom: 0.5rem;">Project Defense Completed</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 500px; margin: 0 auto 1.5rem auto;">
+                Your session is complete. All answers have been submitted to Module 7 for asynchronous evaluation.
+            </p>
+            <div style="display: flex; justify-content: center; gap: 1rem;">
+                <button class="btn-primary" onclick="loadReport()">View Interview Assessment Report</button>
+                <button class="btn-secondary" onclick="resetToProjects()">Defend Another Project</button>
+            </div>
+        </div>
+
+        <div id="reportSection" class="card" style="display: none;">
+            <div class="section-title">
+                <span>Assessment Report for <span id="reportProjectName" style="color: #818cf8;"></span></span>
+            </div>
+            <div id="reportScores" class="score-grid"></div>
+            <div id="reportDetails" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = null;
+        let selectedProject = null;
+        let currentTurn = 1;
+        let totalQuestions = 5;
+
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let recordTimerInterval = null;
+        let recordedSeconds = 0;
+        let recordedBlob = null;
+
+        const savedToken = localStorage.getItem('jwtToken');
+        if (savedToken) {
+            document.getElementById('jwtInput').value = savedToken;
+        }
+
+        function getAuthHeader() {
+            const token = document.getElementById('jwtInput').value.trim();
+            if (token) {
+                localStorage.setItem('jwtToken', token);
+            }
+            return {
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json'
+            };
+        }
+
+        async function loadProjects() {
+            const alertBox = document.getElementById('authAlert');
+            alertBox.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/interviews/project-defense/projects', {
+                    headers: getAuthHeader()
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.message || 'Failed to load projects');
+                }
+
+                const projects = data.data || [];
+                const listEl = document.getElementById('projectsList');
+                listEl.innerHTML = '';
+
+                if (projects.length === 0) {
+                    listEl.innerHTML = '<div style="color: var(--text-muted); grid-column: 1/-1;">No extracted projects found. Upload a resume with project details first.</div>';
+                } else {
+                    projects.forEach(p => {
+                        const card = document.createElement('div');
+                        card.className = 'project-card';
+                        card.onclick = () => selectProject(p, card);
+
+                        const techHtml = (p.technologies || []).map(t => `<span class="tech-tag">${t}</span>`).join(' ');
+
+                        card.innerHTML = `
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.3rem;">
+                                    <strong style="color: white; font-size: 0.95rem;">${p.name}</strong>
+                                    <span style="font-size: 0.7rem; color: var(--text-muted);">Resume #${p.resumeId}</span>
+                                </div>
+                                <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.35; margin-bottom: 0.6rem;">
+                                    ${p.description || 'No description'}
+                                </p>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">
+                                ${techHtml}
+                            </div>
+                        `;
+                        listEl.appendChild(card);
+                    });
+                }
+
+                document.getElementById('projectsSection').style.display = 'flex';
+            } catch (err) {
+                alertBox.className = 'alert alert-error';
+                alertBox.innerText = err.message;
+                alertBox.style.display = 'block';
+            }
+        }
+
+        function selectProject(project, cardEl) {
+            selectedProject = project;
+            document.querySelectorAll('.project-card').forEach(c => c.classList.remove('selected'));
+            cardEl.classList.add('selected');
+
+            document.getElementById('selectedProjectName').innerText = project.name;
+            document.getElementById('selectedProjectDesc').innerText = project.description || 'No description provided';
+
+            const techContainer = document.getElementById('selectedProjectTech');
+            techContainer.innerHTML = (project.technologies || []).map(t => `<span class="tech-tag">${t}</span>`).join(' ');
+
+            document.getElementById('setupSection').style.display = 'flex';
+            document.getElementById('setupSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function startDefenseInterview() {
+            if (!selectedProject) return;
+
+            const startBtn = document.getElementById('startBtn');
+            startBtn.disabled = true;
+            startBtn.innerText = 'Initializing AI Project Defense...';
+
+            try {
+                const payload = {
+                    resumeId: selectedProject.resumeId,
+                    projectId: selectedProject.projectId,
+                    difficulty: document.getElementById('difficultySelect').value,
+                    questionCount: parseInt(document.getElementById('questionCountInput').value, 10)
+                };
+
+                const res = await fetch('/api/interviews/project-defense/start', {
+                    method: 'POST',
+                    headers: getAuthHeader(),
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Failed to start Project Defense');
+
+                const session = data.data;
+                currentSessionId = session.sessionId;
+                currentTurn = session.currentTurn || 1;
+                totalQuestions = session.questionCount || payload.questionCount;
+
+                document.getElementById('sessionProjectBadge').innerText = selectedProject.name;
+                document.getElementById('sessionDifficultyBadge').innerText = session.difficulty;
+                document.getElementById('currentTurnNum').innerText = currentTurn;
+                document.getElementById('totalQuestionsNum').innerText = totalQuestions;
+                document.getElementById('questionText').innerText = session.firstQuestion;
+
+                updateProgressBar();
+
+                document.getElementById('setupSection').style.display = 'none';
+                document.getElementById('projectsSection').style.display = 'none';
+                document.getElementById('defenseInterviewSection').style.display = 'flex';
+                document.getElementById('defenseInterviewSection').scrollIntoView({ behavior: 'smooth' });
+            } catch (err) {
+                alert('Error starting Project Defense: ' + err.message);
+            } finally {
+                startBtn.disabled = false;
+                startBtn.innerText = 'Initialize Project Defense Interview →';
+            }
+        }
+
+        function updateProgressBar() {
+            const pct = Math.min(Math.round(((currentTurn - 1) / totalQuestions) * 100), 100);
+            document.getElementById('progressFill').style.width = pct + '%';
+        }
+
+        async function submitTurn() {
+            const answer = document.getElementById('answerInput').value.trim();
+            if (!answer && !recordedBlob) {
+                alert('Please provide an answer before submitting.');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitTurnBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Evaluating...';
+
+            try {
+                let data;
+                if (recordedBlob) {
+                    const formData = new FormData();
+                    formData.append('audio', recordedBlob, 'answer.webm');
+                    formData.append('turnNumber', currentTurn);
+
+                    const token = document.getElementById('jwtInput').value.trim();
+                    const res = await fetch(`/api/interviews/${currentSessionId}/audio-answer`, {
+                        method: 'POST',
+                        headers: { 'Authorization': 'Bearer ' + token },
+                        body: formData
+                    });
+                    data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Voice submission failed');
+                    resetVoiceRecording();
+                } else {
+                    const res = await fetch(`/api/interviews/${currentSessionId}/turns`, {
+                        method: 'POST',
+                        headers: getAuthHeader(),
+                        body: JSON.stringify({
+                            answerText: answer,
+                            turnNumber: currentTurn
+                        })
+                    });
+                    data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Turn submission failed');
+                }
+
+                const result = data.data;
+                document.getElementById('answerInput').value = '';
+
+                fetchTurnEvaluation(currentTurn);
+
+                if (result.completed || result.status === 'COMPLETED' || !result.nextQuestion) {
+                    document.getElementById('defenseInterviewSection').style.display = 'none';
+                    document.getElementById('completedSection').style.display = 'block';
+                } else {
+                    currentTurn = result.currentTurn || currentTurn + 1;
+                    document.getElementById('currentTurnNum').innerText = currentTurn;
+                    document.getElementById('questionText').innerText = result.nextQuestion;
+                    updateProgressBar();
+                }
+            } catch (err) {
+                alert('Submission error: ' + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Submit Answer →';
+            }
+        }
+
+        async function fetchTurnEvaluation(turnNum) {
+            try {
+                setTimeout(async () => {
+                    const res = await fetch(`/api/interviews/${currentSessionId}/turns/${turnNum}/evaluation`, {
+                        headers: getAuthHeader()
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.data && data.data.status === 'COMPLETED') {
+                        const evalData = data.data;
+                        const scores = evalData.scores || {};
+                        document.getElementById('evalScores').innerHTML = `
+                            <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Technical</span><div class="score-val" style="color:#818cf8;">${scores.technicalAccuracy ?? 'N/A'}%</div></div>
+                            <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Completeness</span><div class="score-val" style="color:#6ee7b7;">${scores.completeness ?? 'N/A'}%</div></div>
+                            <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Communication</span><div class="score-val" style="color:#60a5fa;">${scores.communication ?? 'N/A'}%</div></div>
+                            <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Relevance</span><div class="score-val" style="color:#fcd34d;">${scores.relevance ?? 'N/A'}%</div></div>
+                        `;
+                        document.getElementById('evalStrengths').innerText = 'Strengths: ' + (evalData.strengths || []).join(', ');
+                        document.getElementById('evalWeaknesses').innerText = 'Gaps to address: ' + (evalData.weaknesses || []).join(', ');
+                        document.getElementById('evalSection').style.display = 'block';
+                    }
+                }, 3000);
+            } catch (e) {}
+        }
+
+        async function abandonSession() {
+            if (!confirm('Abandon this Project Defense session?')) return;
+            try {
+                await fetch(`/api/interviews/${currentSessionId}/abandon`, {
+                    method: 'POST',
+                    headers: getAuthHeader()
+                });
+                resetToProjects();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function loadReport() {
+            try {
+                const res = await fetch(`/api/interviews/${currentSessionId}/report`, {
+                    headers: getAuthHeader()
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Report not available yet');
+
+                const report = data.data;
+                document.getElementById('reportProjectName').innerText = report.projectName || selectedProject?.name || 'Defense';
+
+                const sb = report.scoreBreakdown || {};
+                document.getElementById('reportScores').innerHTML = `
+                    <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Overall Score</span><div class="score-val" style="color:#10b981;">${report.overallScore ?? 'N/A'}%</div></div>
+                    <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Technical</span><div class="score-val" style="color:#818cf8;">${sb.technicalAccuracy ?? 'N/A'}%</div></div>
+                    <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Completeness</span><div class="score-val" style="color:#6ee7b7;">${sb.completeness ?? 'N/A'}%</div></div>
+                    <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Communication</span><div class="score-val" style="color:#60a5fa;">${sb.communication ?? 'N/A'}%</div></div>
+                    <div class="score-item"><span style="font-size:0.7rem; color:var(--text-muted);">Relevance</span><div class="score-val" style="color:#fcd34d;">${sb.relevance ?? 'N/A'}%</div></div>
+                `;
+
+                let detailsHtml = '';
+                if (report.strengths && report.strengths.length > 0) {
+                    detailsHtml += `<div style="background:#0b0f19; padding:0.75rem; border-radius:8px;"><strong style="color:#6ee7b7; font-size:0.85rem;">Key Strengths</strong><ul style="margin-top:0.3rem; margin-left:1rem; font-size:0.8rem; color:#cbd5e1;">${report.strengths.map(s => `<li>${s}</li>`).join('')}</ul></div>`;
+                }
+                if (report.weaknesses && report.weaknesses.length > 0) {
+                    detailsHtml += `<div style="background:#0b0f19; padding:0.75rem; border-radius:8px;"><strong style="color:#fca5a5; font-size:0.85rem;">Identified Weaknesses</strong><ul style="margin-top:0.3rem; margin-left:1rem; font-size:0.8rem; color:#cbd5e1;">${report.weaknesses.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
+                }
+
+                document.getElementById('reportDetails').innerHTML = detailsHtml;
+                document.getElementById('completedSection').style.display = 'none';
+                document.getElementById('reportSection').style.display = 'flex';
+            } catch (err) {
+                alert('Could not load report: ' + err.message);
+            }
+        }
+
+        function resetToProjects() {
+            document.getElementById('defenseInterviewSection').style.display = 'none';
+            document.getElementById('completedSection').style.display = 'none';
+            document.getElementById('reportSection').style.display = 'none';
+            document.getElementById('setupSection').style.display = 'none';
+            document.getElementById('projectsSection').style.display = 'flex';
+        }
+
+        async function toggleVoiceRecord() {
+            const btn = document.getElementById('voiceToggleBtn');
+            const timer = document.getElementById('recordingTimer');
+
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    audioChunks = [];
+                    mediaRecorder = new MediaRecorder(stream);
+                    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+                    mediaRecorder.onstop = () => {
+                        recordedBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const audioPreview = document.getElementById('audioPreview');
+                        audioPreview.src = URL.createObjectURL(recordedBlob);
+                        audioPreview.style.display = 'inline-block';
+                        stream.getTracks().forEach(t => t.stop());
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    btn.innerText = '⏹ Stop Recording';
+                    btn.className = 'btn-danger';
+                    timer.style.display = 'inline';
+                    recordedSeconds = 0;
+
+                    recordTimerInterval = setInterval(() => {
+                        recordedSeconds++;
+                        const m = String(Math.floor(recordedSeconds / 60)).padStart(2, '0');
+                        const s = String(recordedSeconds % 60).padStart(2, '0');
+                        timer.innerText = `● ${m}:${s}`;
+                    }, 1000);
+                } catch (err) {
+                    alert('Microphone error: ' + err.message);
+                }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                clearInterval(recordTimerInterval);
+                btn.innerText = '🎤 Re-record';
+                btn.className = 'btn-secondary';
+                timer.style.display = 'none';
+            }
+        }
+
+        function resetVoiceRecording() {
+            recordedBlob = null;
+            document.getElementById('audioPreview').style.display = 'none';
+            document.getElementById('voiceToggleBtn').innerText = '🎤 Record Voice';
+            document.getElementById('voiceToggleBtn').className = 'btn-secondary';
+        }
+    </script>
+</body>
+</html>

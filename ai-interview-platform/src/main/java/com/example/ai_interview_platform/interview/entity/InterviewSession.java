@@ -7,6 +7,7 @@ import com.example.ai_interview_platform.match.entity.MatchReport;
 import com.example.ai_interview_platform.interview.enums.Difficulty;
 import com.example.ai_interview_platform.interview.enums.InterviewType;
 import com.example.ai_interview_platform.interview.enums.SessionStatus;
+import com.example.ai_interview_platform.resume.entity.ResumeProject;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -35,11 +36,15 @@ public class InterviewSession {
     private Resume resume;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "job_description_id", nullable = false)
+    @JoinColumn(name = "resume_project_id")
+    private ResumeProject resumeProject;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_description_id")
     private JobDescription jobDescription;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "match_report_id", nullable = false)
+    @JoinColumn(name = "match_report_id")
     private MatchReport matchReport;
 
     private String role;

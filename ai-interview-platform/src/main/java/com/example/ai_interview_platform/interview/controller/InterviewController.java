@@ -4,6 +4,8 @@ import com.example.ai_interview_platform.exception.ApiResponse;
 import com.example.ai_interview_platform.interview.dto.InterviewSessionResponse;
 import com.example.ai_interview_platform.interview.dto.StartInterviewRequest;
 import com.example.ai_interview_platform.interview.dto.StartInterviewResponse;
+import com.example.ai_interview_platform.interview.dto.ProjectDefenseSummaryDto;
+import com.example.ai_interview_platform.interview.dto.StartProjectDefenseRequest;
 import com.example.ai_interview_platform.interview.service.InterviewInitializationService;
 import com.example.ai_interview_platform.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -34,6 +36,23 @@ public class InterviewController {
     private final AnswerEvaluationService evaluationService;
     private final VoiceInterviewService voiceInterviewService;
     private final InterviewAnalyticsService analyticsService;
+
+    @GetMapping("/project-defense/projects")
+    public ResponseEntity<ApiResponse<List<ProjectDefenseSummaryDto>>> getProjectDefenseProjects(
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        List<ProjectDefenseSummaryDto> projects = initializationService.getProjectsForUser(userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Extracted resume projects retrieved successfully", projects));
+    }
+
+    @PostMapping("/project-defense/start")
+    public ResponseEntity<ApiResponse<StartInterviewResponse>> startProjectDefense(
+            @Valid @RequestBody StartProjectDefenseRequest request,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        StartInterviewResponse response = initializationService.startProjectDefenseInterview(request, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Project Defense interview started successfully", response));
+    }
 
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<StartInterviewResponse>> startInterview(

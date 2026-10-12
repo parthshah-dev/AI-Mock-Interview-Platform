@@ -21,6 +21,9 @@ public class InterviewReportResponse {
     private String role;
     private Difficulty difficulty;
     private InterviewType interviewType;
+    private Long projectId;
+    private String projectName;
+    private String projectDescription;
     private SessionStatus status;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;

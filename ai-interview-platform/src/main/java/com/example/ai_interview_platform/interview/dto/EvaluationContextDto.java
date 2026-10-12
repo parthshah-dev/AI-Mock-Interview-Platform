@@ -26,6 +26,11 @@ public class EvaluationContextDto {
     private Difficulty difficulty;
     private InterviewType interviewType;
 
+    private String projectName;
+    private String projectDescription;
+    @Builder.Default
+    private List<String> projectTechnologies = new ArrayList<>();
+
     @Builder.Default
     private List<String> resumeSkills = new ArrayList<>();
     @Builder.Default

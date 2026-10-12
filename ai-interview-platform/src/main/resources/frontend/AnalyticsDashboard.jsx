@@ -505,8 +505,19 @@ export default function AnalyticsDashboard({
               <tbody className="divide-y divide-slate-800">
                 {history.map((sess) => (
                   <tr key={sess.interviewId} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3 px-4 font-medium text-white">{sess.role || 'Interview'}</td>
-                    <td className="py-3 px-4 text-xs">{sess.interviewType}</td>
+                    <td className="py-3 px-4 font-medium text-white">
+                      {sess.role || 'Interview'}
+                      {sess.projectName && (
+                        <span className="block text-xs text-indigo-400 mt-0.5 font-normal">Project: {sess.projectName}</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-xs">
+                      {sess.interviewType === 'PROJECT_DEFENSE' ? (
+                        <span className="px-2 py-0.5 bg-indigo-900/60 text-indigo-300 rounded border border-indigo-700/50 font-medium">Defense</span>
+                      ) : (
+                        sess.interviewType
+                      )}
+                    </td>
                     <td className="py-3 px-4 text-xs">{sess.difficulty}</td>
                     <td className="py-3 px-4">
                       <span
@@ -554,6 +565,7 @@ export default function AnalyticsDashboard({
                 {report && (
                   <p className="text-xs text-slate-400 mt-1">
                     {report.role} • {report.interviewType} ({report.difficulty})
+                    {report.projectName && ` • Project: ${report.projectName}`}
                   </p>
                 )}
               </div>

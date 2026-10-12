@@ -14,6 +14,7 @@ import com.example.ai_interview_platform.interview.repository.InterviewSessionRe
 import com.example.ai_interview_platform.interview.repository.InterviewTurnRepository;
 import com.example.ai_interview_platform.job.entity.JobDescription;
 import com.example.ai_interview_platform.resume.entity.Resume;
+import com.example.ai_interview_platform.resume.entity.ResumeProject;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -228,6 +229,11 @@ public class AnswerEvaluationService {
                 ? rubric.getTopics().stream().map(r -> r.getTopic() + " (weight: " + r.getWeight() + "%)").toList()
                 : List.of();
 
+        ResumeProject project = session.getResumeProject();
+        String projName = project != null ? project.getName() : null;
+        String projDesc = project != null ? project.getDescription() : null;
+        List<String> projTech = project != null && project.getTechnologies() != null ? new ArrayList<>(project.getTechnologies()) : List.of();
+
         return EvaluationContextDto.builder()
                 .turnId(turn.getId())
                 .turnNumber(turn.getTurnNumber())
@@ -237,6 +243,9 @@ public class AnswerEvaluationService {
                 .role(session.getRole())
                 .difficulty(session.getDifficulty())
                 .interviewType(session.getInterviewType())
+                .projectName(projName)
+                .projectDescription(projDesc)
+                .projectTechnologies(projTech)
                 .resumeSkills(resumeSkills)
                 .resumeExperience(resumeExp)
                 .jdRequiredSkills(jdSkills)
@@ -302,11 +311,20 @@ public class AnswerEvaluationService {
                 ? "First question in interview."
                 : String.join("\n", context.getPreviousTurnsSummary());
 
+        String projectInfo = "";
+        if (context.getProjectName() != null && !context.getProjectName().isBlank()) {
+            projectInfo = "Project Under Defense:\n" +
+                    "Name: " + context.getProjectName() + "\n" +
+                    "Description: " + (context.getProjectDescription() != null ? context.getProjectDescription() : "N/A") + "\n" +
+                    "Technologies: " + String.join(", ", context.getProjectTechnologies()) + "\n\n";
+        }
+
         return "You are an expert, fair, and rigorous technical interviewer evaluating a candidate's answer to an interview question.\n\n" +
                 "Interview Configuration:\n" +
                 "Role: " + context.getRole() + "\n" +
                 "Difficulty: " + context.getDifficulty() + "\n" +
                 "Interview Type: " + context.getInterviewType() + "\n\n" +
+                projectInfo +
                 "Current Question (Turn " + context.getTurnNumber() + "):\n" +
                 context.getQuestionText() + "\n\n" +
                 "Expected Answer Topics (Coverage Guidance):\n" +
