@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import Button from './common/Button'
 
-export default function DemoModal({ isOpen, onClose }) {
+export default function DemoModal({ isOpen, onClose, onNavigate }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose()
@@ -122,7 +122,19 @@ export default function DemoModal({ isOpen, onClose }) {
             <Button onClick={onClose} variant="ghost" size="sm" className="w-full sm:w-auto">
               Close
             </Button>
-            <Button href="/register" variant="primary" size="sm" className="w-full sm:w-auto">
+            <Button
+              href="/register"
+              variant="primary"
+              size="sm"
+              className="w-full sm:w-auto"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault()
+                  onClose()
+                  onNavigate('/register')
+                }
+              }}
+            >
               Try It Free
             </Button>
           </div>

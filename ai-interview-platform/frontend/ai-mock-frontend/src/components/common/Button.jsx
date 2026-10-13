@@ -32,7 +32,16 @@ export default function Button({
 
   if (href) {
     return (
-      <a href={href} className={classes} {...props}>
+      <a
+        href={href}
+        className={classes}
+        onClick={(e) => {
+          if (onClick) {
+            onClick(e)
+          }
+        }}
+        {...props}
+      >
         {icon && <span className="shrink-0">{icon}</span>}
         <span>{children}</span>
       </a>

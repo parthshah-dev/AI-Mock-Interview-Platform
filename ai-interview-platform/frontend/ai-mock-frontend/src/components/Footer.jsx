@@ -1,4 +1,4 @@
-export default function Footer() {
+export default function Footer({ onNavigate }) {
   const currentYear = new Date().getFullYear()
 
   return (
@@ -6,7 +6,16 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-violet-500/10">
           <div className="md:col-span-5 flex flex-col items-start">
-            <a href="#" className="flex items-center gap-3 mb-4 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-lg">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault()
+                  onNavigate('/')
+                }
+              }}
+              className="flex items-center gap-3 mb-4 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-lg"
+            >
               <img
                 src="/logo.png"
                 alt="PrepBuddy"
@@ -55,12 +64,30 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <a href="/register" className="hover:text-white transition-colors">
+                <a
+                  href="/register"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault()
+                      onNavigate('/register')
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
                   Create Account
                 </a>
               </li>
               <li>
-                <a href="/login" className="hover:text-white transition-colors">
+                <a
+                  href="/login"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault()
+                      onNavigate('/login')
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
                   Sign In
                 </a>
               </li>

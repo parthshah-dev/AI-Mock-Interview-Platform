@@ -1,6 +1,6 @@
 import Button from './common/Button'
 
-export default function Hero({ onWatchDemo }) {
+export default function Hero({ onWatchDemo, onNavigate }) {
   return (
     <section className="relative min-h-[92vh] lg:min-h-screen pt-28 pb-16 lg:pt-36 lg:pb-24 overflow-hidden flex items-center">
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -34,7 +34,18 @@ export default function Hero({ onWatchDemo }) {
             </p>
 
             <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto">
-              <Button href="/register" variant="primary" size="lg" className="w-full sm:w-auto">
+              <Button
+                href="/register"
+                variant="primary"
+                size="lg"
+                className="w-full sm:w-auto"
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault()
+                    onNavigate('/register')
+                  }
+                }}
+              >
                 Start Free Now
               </Button>
               <Button

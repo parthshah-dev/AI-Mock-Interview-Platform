@@ -155,18 +155,15 @@ public class AuthService {
     }
 
     private void generateAndSendOtp(User user) {
-        otpRepository.findByUser(user).ifPresent(otpRepository::delete);
-
         SecureRandom random = new SecureRandom();
-        int otp = 100000 + random.nextInt(900000); // 6-digit OTP
+        int otp = 100000 + random.nextInt(900000);
         String otpStr = String.valueOf(otp);
 
-        EmailVerificationOtp otpEntity = EmailVerificationOtp.builder()
-                .user(user)
-                .otpHash(passwordEncoder.encode(otpStr))
-                .expiresAt(LocalDateTime.now().plusMinutes(10))
-                .build();
+        EmailVerificationOtp otpEntity = otpRepository.findByUser(user)
+                .orElseGet(() -> EmailVerificationOtp.builder().user(user).build());
 
+        otpEntity.setOtpHash(passwordEncoder.encode(otpStr));
+        otpEntity.setExpiresAt(LocalDateTime.now().plusMinutes(10));
         otpRepository.save(otpEntity);
 
         mailService.sendVerificationEmail(user.getEmail(), user.getName(), otpStr);

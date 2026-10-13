@@ -1,6 +1,6 @@
 import Button from './common/Button'
 
-export default function CTASection() {
+export default function CTASection({ onNavigate }) {
   return (
     <section className="py-24 relative overflow-hidden">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[400px] bg-gradient-to-r from-[#6545FF]/25 via-[#8B5CF6]/20 to-[#38BDF8]/20 blur-[130px] rounded-full pointer-events-none -z-10" />
@@ -27,10 +27,32 @@ export default function CTASection() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 max-w-md mx-auto">
-            <Button href="/register" variant="primary" size="lg" className="w-full sm:w-auto">
+            <Button
+              href="/register"
+              variant="primary"
+              size="lg"
+              className="w-full sm:w-auto"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault()
+                  onNavigate('/register')
+                }
+              }}
+            >
               Get Started Free
             </Button>
-            <Button href="/login" variant="ghost" size="lg" className="w-full sm:w-auto text-[#B6C0D4]">
+            <Button
+              href="/login"
+              variant="ghost"
+              size="lg"
+              className="w-full sm:w-auto text-[#B6C0D4]"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault()
+                  onNavigate('/login')
+                }
+              }}
+            >
               Already have an account? Sign In
             </Button>
           </div>
