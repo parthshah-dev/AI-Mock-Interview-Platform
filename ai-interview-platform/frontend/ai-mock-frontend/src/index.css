@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-deep-navy: #070B1D;
+  --color-dark-navy: #0B1025;
+  --color-navy-card: rgba(11, 16, 37, 0.75);
+  --color-navy-border: rgba(139, 92, 246, 0.18);
+  --color-primary-violet: #6545FF;
+  --color-electric-purple: #8B5CF6;
+  --color-cyan-accent: #38BDF8;
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #B6C0D4;
+  --color-text-muted: #8E9BAE;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: #070B1D;
+  color: #F8FAFC;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: hidden;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes floatReverse {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+.animate-float {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatReverse 6s ease-in-out infinite;
+}
