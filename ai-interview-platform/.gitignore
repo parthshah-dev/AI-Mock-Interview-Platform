@@ -34,4 +34,14 @@ build/
 
 ### Environment variables ###
 .env
+backend/.env
 
+### Backend build ###
+target/
+backend/target/
+
+### Frontend build ###
+node_modules/
+**/node_modules/
+dist/
+**/dist/
