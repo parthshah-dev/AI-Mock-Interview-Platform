@@ -78,6 +78,7 @@ export default function RegisterPage({ onNavigate }) {
         password: formData.password,
       })
 
+      sessionStorage.setItem('prepbuddy_pending_email', formData.email.trim())
       if (onNavigate) {
         onNavigate('/verify-email', { email: formData.email.trim() })
       } else {
