@@ -1,5 +1,12 @@
 import { useState, useEffect } from 'react'
-import { loginUser, saveAuthTokens, isAuthenticated } from '../services/authService'
+import {
+  loginUser,
+  saveAuthTokens,
+  isAuthenticated,
+  clearAuthTokens,
+  getAccessToken,
+  isTokenExpired,
+} from '../services/authService'
 
 export default function LoginPage({ onNavigate }) {
   const [formData, setFormData] = useState({
@@ -19,6 +26,11 @@ export default function LoginPage({ onNavigate }) {
       } else {
         window.history.pushState({}, '', '/dashboard')
         window.dispatchEvent(new PopStateEvent('popstate'))
+      }
+    } else {
+      const token = getAccessToken()
+      if (token && isTokenExpired(token)) {
+        clearAuthTokens()
       }
     }
   }, [onNavigate])

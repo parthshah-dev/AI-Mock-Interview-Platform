@@ -14,6 +14,8 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import ResumesPage from './pages/ResumesPage'
 import ResumeDetailsPage from './pages/ResumeDetailsPage'
+import JobDescriptionPage from './pages/JobDescriptionPage'
+import JobDescriptionDetailPage from './pages/JobDescriptionDetailPage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
 const AUTHENTICATED_MODULES = {
@@ -24,10 +26,6 @@ const AUTHENTICATED_MODULES = {
   '/project-defense': {
     title: 'Project Defense',
     subtitle: 'Prepare for deep technical presentations and architecture defense on your featured projects.',
-  },
-  '/jobs': {
-    title: 'Job Description Analysis',
-    subtitle: 'Analyze job postings to extract key skills, responsibilities, and interview preparation questions.',
   },
   '/practice': {
     title: 'Personalized Practice',
@@ -92,6 +90,16 @@ export default function App() {
   if (resumeMatch) {
     const resumeId = resumeMatch[1]
     return <ResumeDetailsPage resumeId={resumeId} onNavigate={navigate} />
+  }
+
+  if (currentPath === '/jobs') {
+    return <JobDescriptionPage onNavigate={navigate} />
+  }
+
+  const jobMatch = currentPath.match(/^\/jobs\/([^/]+)$/)
+  if (jobMatch) {
+    const jobId = jobMatch[1]
+    return <JobDescriptionDetailPage jobId={jobId} onNavigate={navigate} />
   }
 
   if (AUTHENTICATED_MODULES[currentPath]) {

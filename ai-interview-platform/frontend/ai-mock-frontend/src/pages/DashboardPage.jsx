@@ -6,7 +6,7 @@ import MockUsageIndicator from '../components/dashboard/MockUsageIndicator'
 import RecentActivity from '../components/dashboard/RecentActivity'
 import ProgressChart from '../components/dashboard/ProgressChart'
 import { fetchDashboardData } from '../services/dashboardService'
-import { isAuthenticated } from '../services/authService'
+import { isAuthenticated, clearAuthTokens, getValidAccessToken } from '../services/authService'
 
 export default function DashboardPage({ onNavigate }) {
   const [loading, setLoading] = useState(true)
@@ -20,7 +20,9 @@ export default function DashboardPage({ onNavigate }) {
   const [error, setError] = useState(null)
 
   const loadDashboard = useCallback(async () => {
-    if (!isAuthenticated()) {
+    const token = await getValidAccessToken()
+    if (!token) {
+      clearAuthTokens()
       if (onNavigate) {
         onNavigate('/login')
       } else {
@@ -37,6 +39,7 @@ export default function DashboardPage({ onNavigate }) {
       setData(result)
     } catch (err) {
       if (err.status === 401) {
+        clearAuthTokens()
         if (onNavigate) {
           onNavigate('/login')
         } else {

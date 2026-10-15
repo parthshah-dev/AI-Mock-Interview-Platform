@@ -1,31 +1,6 @@
-import { getAccessToken } from './authService'
+import { authFetch } from './authService'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
-
-async function authFetch(url, options = {}) {
-  const token = getAccessToken()
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  }
-
-  const response = await fetch(url, { ...options, headers })
-  if (response.status === 401) {
-    const error = new Error('Session expired')
-    error.status = 401
-    throw error
-  }
-
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = new Error(data?.message || `Request failed with status ${response.status}`)
-    error.status = response.status
-    error.data = data
-    throw error
-  }
-  return data
-}
 
 export async function fetchCurrentUser() {
   const res = await authFetch(`${API_BASE_URL}/api/users/me`)
@@ -60,6 +35,16 @@ export async function fetchDashboardData() {
     fetchResumes(),
     fetchMockUsage(),
   ])
+
+  // If user or analytics endpoint failed due to 401 session expired, propagate the error
+  if (
+    (userResult.status === 'rejected' && userResult.reason?.status === 401) ||
+    (analyticsResult.status === 'rejected' && analyticsResult.reason?.status === 401)
+  ) {
+    const error = new Error('Session expired')
+    error.status = 401
+    throw error
+  }
 
   return {
     user: userResult.status === 'fulfilled' ? userResult.value : null,

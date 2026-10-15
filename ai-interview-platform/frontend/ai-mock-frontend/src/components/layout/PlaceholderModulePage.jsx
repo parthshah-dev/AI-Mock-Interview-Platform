@@ -1,6 +1,20 @@
+import { useEffect } from 'react'
 import AuthenticatedLayout from './AuthenticatedLayout'
+import { isAuthenticated, clearAuthTokens } from '../../services/authService'
 
 export default function PlaceholderModulePage({ title, subtitle, currentPath, onNavigate }) {
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      clearAuthTokens()
+      if (onNavigate) {
+        onNavigate('/login')
+      } else {
+        window.history.pushState({}, '', '/login')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }
+    }
+  }, [onNavigate])
+
   return (
     <AuthenticatedLayout currentPath={currentPath} onNavigate={onNavigate}>
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)] max-w-3xl">

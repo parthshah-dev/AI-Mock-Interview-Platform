@@ -8,7 +8,7 @@ import {
   resolveResumeDisplayName,
 } from '../services/resumeService'
 import { fetchCurrentUser } from '../services/dashboardService'
-import { isAuthenticated } from '../services/authService'
+import { isAuthenticated, clearAuthTokens, getValidAccessToken } from '../services/authService'
 
 export default function ResumesPage({ onNavigate }) {
   const [user, setUser] = useState(null)
@@ -27,7 +27,9 @@ export default function ResumesPage({ onNavigate }) {
   const fileInputRef = useRef(null)
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated()) {
+    const token = await getValidAccessToken()
+    if (!token) {
+      clearAuthTokens()
       if (onNavigate) {
         onNavigate('/login')
       } else {
@@ -49,6 +51,7 @@ export default function ResumesPage({ onNavigate }) {
       setResumes(resumesData)
     } catch (err) {
       if (err.status === 401) {
+        clearAuthTokens()
         if (onNavigate) onNavigate('/login')
         return
       }
