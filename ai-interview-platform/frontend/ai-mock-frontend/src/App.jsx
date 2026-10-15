@@ -12,6 +12,42 @@ import RegisterPage from './pages/RegisterPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
+import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
+
+const AUTHENTICATED_MODULES = {
+  '/interviews/new': {
+    title: 'Mock Interview Setup',
+    subtitle: 'Configure your target role and start an AI-powered adaptive mock interview session.',
+  },
+  '/project-defense': {
+    title: 'Project Defense',
+    subtitle: 'Prepare for deep technical presentations and architecture defense on your featured projects.',
+  },
+  '/resumes': {
+    title: 'Resume Analysis',
+    subtitle: 'Upload and analyze resumes to extract technical skills, experience, and interview readiness insights.',
+  },
+  '/jobs': {
+    title: 'Job Description Analysis',
+    subtitle: 'Analyze job postings to extract key skills, responsibilities, and interview preparation questions.',
+  },
+  '/practice': {
+    title: 'Personalized Practice',
+    subtitle: 'Work through targeted practice sets focusing on your weaker topics and core technical competencies.',
+  },
+  '/analytics': {
+    title: 'Performance Analytics',
+    subtitle: 'Review historical score progression, topic performance breakdown, and improvement recommendations.',
+  },
+  '/settings/ai-provider': {
+    title: 'AI Provider Settings',
+    subtitle: 'Manage your Gemini API configuration and personal API keys.',
+  },
+  '/settings/profile': {
+    title: 'Profile Settings',
+    subtitle: 'Update your personal profile, credentials, and account preferences.',
+  },
+}
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname)
@@ -48,6 +84,18 @@ export default function App() {
 
   if (currentPath === '/dashboard') {
     return <DashboardPage onNavigate={navigate} />
+  }
+
+  if (AUTHENTICATED_MODULES[currentPath]) {
+    const moduleInfo = AUTHENTICATED_MODULES[currentPath]
+    return (
+      <PlaceholderModulePage
+        currentPath={currentPath}
+        title={moduleInfo.title}
+        subtitle={moduleInfo.subtitle}
+        onNavigate={navigate}
+      />
+    )
   }
 
   return (
