@@ -58,6 +58,17 @@ const NAV_ITEMS = [
     ),
   },
   {
+    name: 'Resume-JD Matching',
+    path: '/resume-match',
+    icon: (
+      <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <path d="m9 15 2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
     name: 'Practice',
     path: '/practice',
     icon: (
@@ -149,7 +160,8 @@ export default function Sidebar({ currentPath, onNavigate, onCloseMobile }) {
 
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
-          const isActive = currentPath === item.path || (item.path !== '/dashboard' && currentPath.startsWith(item.path))
+          const isMatchRelated = item.path === '/resume-match' && (currentPath === '/resume-match' || currentPath.startsWith('/matches'))
+          const isActive = isMatchRelated || currentPath === item.path || (item.path !== '/dashboard' && currentPath.startsWith(item.path))
           return (
             <button
               key={item.name}

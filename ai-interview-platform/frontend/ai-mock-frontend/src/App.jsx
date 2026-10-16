@@ -16,6 +16,8 @@ import ResumesPage from './pages/ResumesPage'
 import ResumeDetailsPage from './pages/ResumeDetailsPage'
 import JobDescriptionPage from './pages/JobDescriptionPage'
 import JobDescriptionDetailPage from './pages/JobDescriptionDetailPage'
+import ResumeMatchPage from './pages/ResumeMatchPage'
+import MatchReportPage from './pages/MatchReportPage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
 const AUTHENTICATED_MODULES = {
@@ -100,6 +102,16 @@ export default function App() {
   if (jobMatch) {
     const jobId = jobMatch[1]
     return <JobDescriptionDetailPage jobId={jobId} onNavigate={navigate} />
+  }
+
+  if (currentPath === '/resume-match') {
+    return <ResumeMatchPage onNavigate={navigate} />
+  }
+
+  const matchReportMatch = currentPath.match(/^\/matches\/([^/]+)$/)
+  if (matchReportMatch) {
+    const matchId = matchReportMatch[1]
+    return <MatchReportPage matchId={matchId} onNavigate={navigate} />
   }
 
   if (AUTHENTICATED_MODULES[currentPath]) {
