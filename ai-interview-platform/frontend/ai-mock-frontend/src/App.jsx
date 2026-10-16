@@ -18,13 +18,11 @@ import JobDescriptionPage from './pages/JobDescriptionPage'
 import JobDescriptionDetailPage from './pages/JobDescriptionDetailPage'
 import ResumeMatchPage from './pages/ResumeMatchPage'
 import MatchReportPage from './pages/MatchReportPage'
+import InterviewSetupPage from './pages/InterviewSetupPage'
+import LiveInterviewPage from './pages/LiveInterviewPage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
 const AUTHENTICATED_MODULES = {
-  '/interviews/new': {
-    title: 'Mock Interview Setup',
-    subtitle: 'Configure your target role and start an AI-powered adaptive mock interview session.',
-  },
   '/project-defense': {
     title: 'Project Defense',
     subtitle: 'Prepare for deep technical presentations and architecture defense on your featured projects.',
@@ -112,6 +110,22 @@ export default function App() {
   if (matchReportMatch) {
     const matchId = matchReportMatch[1]
     return <MatchReportPage matchId={matchId} onNavigate={navigate} />
+  }
+
+  if (currentPath === '/interviews/new') {
+    return <InterviewSetupPage onNavigate={navigate} />
+  }
+
+  const interviewMatch = currentPath.match(/^\/interviews\/([^/]+)$/)
+  if (interviewMatch && interviewMatch[1] !== 'new') {
+    const interviewId = interviewMatch[1]
+    return (
+      <LiveInterviewPage
+        interviewId={interviewId}
+        initialSession={routeState?.session}
+        onNavigate={navigate}
+      />
+    )
   }
 
   if (AUTHENTICATED_MODULES[currentPath]) {

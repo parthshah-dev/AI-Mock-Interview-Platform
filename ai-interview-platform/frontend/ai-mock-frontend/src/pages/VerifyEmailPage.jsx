@@ -305,11 +305,11 @@ export default function VerifyEmailPage({ onNavigate, email: propEmail }) {
                 onPaste={handlePaste}
                 disabled={isVerifying || isExpired || !email}
                 aria-label={`Digit ${index + 1}`}
-                className={`w-11 h-12 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-bold rounded-xl border transition-all duration-200 outline-none ${
+                className={`w-11 h-12 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-bold rounded-xl border transition-all duration-200 outline-none text-[#111827] bg-white ${
                   isExpired
                     ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
                     : error
-                    ? 'border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+                    ? 'border-rose-400 text-[#111827] focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
                     : 'border-[#DCE3F0] text-[#111827] focus:border-[#6545FF] focus:ring-4 focus:ring-violet-500/10'
                 }`}
               />

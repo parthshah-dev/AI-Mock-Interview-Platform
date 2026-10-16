@@ -160,8 +160,9 @@ export default function Sidebar({ currentPath, onNavigate, onCloseMobile }) {
 
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
+          const isInterviewRelated = item.path === '/interviews/new' && currentPath.startsWith('/interviews')
           const isMatchRelated = item.path === '/resume-match' && (currentPath === '/resume-match' || currentPath.startsWith('/matches'))
-          const isActive = isMatchRelated || currentPath === item.path || (item.path !== '/dashboard' && currentPath.startsWith(item.path))
+          const isActive = isInterviewRelated || isMatchRelated || currentPath === item.path || (item.path !== '/dashboard' && currentPath.startsWith(item.path))
           return (
             <button
               key={item.name}

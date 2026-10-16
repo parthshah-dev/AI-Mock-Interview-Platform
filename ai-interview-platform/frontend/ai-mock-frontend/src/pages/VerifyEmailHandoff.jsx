@@ -88,7 +88,7 @@ export default function VerifyEmailHandoff({ onNavigate, email: initialEmail }) 
               placeholder="Enter 6-digit OTP"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
-              className="w-full text-center tracking-[0.3em] font-mono text-lg font-bold px-4 py-3 rounded-xl border border-[#E2E8F0] focus:border-[#6545FF] focus:ring-4 focus:ring-violet-500/10 outline-none"
+              className="w-full text-center tracking-[0.3em] font-mono text-lg font-bold px-4 py-3 rounded-xl border border-[#E2E8F0] focus:border-[#6545FF] focus:ring-4 focus:ring-violet-500/10 outline-none text-[#111827] bg-white"
             />
           </div>
 
