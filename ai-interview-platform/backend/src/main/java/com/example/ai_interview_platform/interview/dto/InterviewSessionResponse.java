@@ -15,4 +15,6 @@ public class InterviewSessionResponse {
     private SessionStatus status;
     private Double overallScore;
     private LocalDateTime startedAt;
+    private LocalDateTime completedAt;
+    private String currentQuestion;
 }

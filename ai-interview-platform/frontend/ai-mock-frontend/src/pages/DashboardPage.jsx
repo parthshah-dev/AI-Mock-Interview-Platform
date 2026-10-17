@@ -61,6 +61,12 @@ export default function DashboardPage({ onNavigate }) {
   const recentActivities = useMemo(() => {
     const list = []
 
+    const formatActivityScore = (score) => {
+      if (score === null || score === undefined || isNaN(score)) return null
+      const num = Number(score)
+      return num % 1 === 0 ? `${num}/100` : `${num.toFixed(1)}/100`
+    }
+
     if (Array.isArray(data.analytics?.interviewHistory)) {
       data.analytics.interviewHistory.forEach((item) => {
         const isDefense = item.interviewType === 'PROJECT_DEFENSE'
@@ -71,7 +77,7 @@ export default function DashboardPage({ onNavigate }) {
             ? (item.projectName ? `Project Defense · ${item.projectName}` : 'Project Defense Session')
             : (item.role ? `${item.role} Mock Interview` : 'Mock Interview Session'),
           status: item.status || 'Completed',
-          score: item.overallScore ? `${Number(item.overallScore).toFixed(1)}/10` : null,
+          score: formatActivityScore(item.overallScore),
           date: item.date,
         })
       })
@@ -84,7 +90,7 @@ export default function DashboardPage({ onNavigate }) {
           type: 'practice',
           title: item.topic ? `Practice · ${item.topic}` : 'Targeted Practice Session',
           status: item.status || 'Completed',
-          score: item.overallScore ? `${Number(item.overallScore).toFixed(1)}/10` : null,
+          score: formatActivityScore(item.overallScore),
           date: item.createdAt || item.completedAt,
         })
       })
@@ -97,7 +103,7 @@ export default function DashboardPage({ onNavigate }) {
           type: 'resume',
           title: 'Resume Analysis',
           status: 'Completed',
-          score: null,
+          score: formatActivityScore(item.overallScore),
           date: item.createdAt,
         })
       })

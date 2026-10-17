@@ -20,6 +20,7 @@ import ResumeMatchPage from './pages/ResumeMatchPage'
 import MatchReportPage from './pages/MatchReportPage'
 import InterviewSetupPage from './pages/InterviewSetupPage'
 import LiveInterviewPage from './pages/LiveInterviewPage'
+import InterviewReportPage from './pages/InterviewReportPage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
 const AUTHENTICATED_MODULES = {
@@ -114,6 +115,12 @@ export default function App() {
 
   if (currentPath === '/interviews/new') {
     return <InterviewSetupPage onNavigate={navigate} />
+  }
+
+  const interviewReportMatch = currentPath.match(/^\/interviews\/([^/]+)\/report$/)
+  if (interviewReportMatch) {
+    const interviewId = interviewReportMatch[1]
+    return <InterviewReportPage interviewId={interviewId} onNavigate={navigate} />
   }
 
   const interviewMatch = currentPath.match(/^\/interviews\/([^/]+)$/)

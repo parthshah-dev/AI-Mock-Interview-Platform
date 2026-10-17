@@ -43,6 +43,36 @@ export async function abandonInterview(sessionId) {
   return result?.data
 }
 
+export async function abandonActiveInterviews() {
+  const result = await authFetch(`${API_BASE_URL}/api/interviews/abandon-active`, {
+    method: 'POST',
+  })
+  return result?.data
+}
+
+export async function submitAudioAnswer(sessionId, audioBlob, turnNumber) {
+  const formData = new FormData()
+  const mimeType = audioBlob.type || 'audio/webm'
+  const ext = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('wav') ? 'wav' : 'webm'
+  formData.append('audio', audioBlob, `answer-turn-${turnNumber || 1}.${ext}`)
+  if (turnNumber !== undefined && turnNumber !== null) {
+    formData.append('turnNumber', turnNumber)
+  }
+
+  const result = await authFetch(`${API_BASE_URL}/api/interviews/${sessionId}/audio-answer`, {
+    method: 'POST',
+    body: formData,
+  })
+  return result?.data
+}
+
+export async function getInterviewReport(sessionId) {
+  const result = await authFetch(`${API_BASE_URL}/api/interviews/${sessionId}/report`, {
+    method: 'GET',
+  })
+  return result?.data
+}
+
 export async function fetchMockUsage() {
   const result = await authFetch(`${API_BASE_URL}/api/usage/mocks`, {
     method: 'GET',

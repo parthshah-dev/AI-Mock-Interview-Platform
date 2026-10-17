@@ -125,8 +125,20 @@ export default function RecentActivity({ activities = [], isLoading = false, onN
                       {item.title}
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                      <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className={`inline-flex items-center gap-1 font-medium ${
+                        item.status === 'ABANDONED'
+                          ? 'text-slate-500'
+                          : item.status === 'IN_PROGRESS'
+                          ? 'text-blue-600'
+                          : 'text-emerald-600'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          item.status === 'ABANDONED'
+                            ? 'bg-slate-400'
+                            : item.status === 'IN_PROGRESS'
+                            ? 'bg-blue-500'
+                            : 'bg-emerald-500'
+                        }`} />
                         {item.status || 'Completed'}
                       </span>
                       {item.score && (

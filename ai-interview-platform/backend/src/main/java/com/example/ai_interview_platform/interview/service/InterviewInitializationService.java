@@ -150,7 +150,12 @@ public class InterviewInitializationService {
     public InterviewSessionResponse getSession(Long id, Long userId) {
         InterviewSession session = sessionRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Interview session not found or unauthorized"));
-        return modelMapper.map(session, InterviewSessionResponse.class);
+        InterviewSessionResponse response = modelMapper.map(session, InterviewSessionResponse.class);
+        if (session.getCurrentTurn() != null) {
+            turnRepository.findBySessionIdAndTurnNumber(id, session.getCurrentTurn())
+                    .ifPresent(turn -> response.setCurrentQuestion(turn.getQuestionText()));
+        }
+        return response;
     }
 
     public StartInterviewResponse startProjectDefenseInterview(StartProjectDefenseRequest request, Long userId) {

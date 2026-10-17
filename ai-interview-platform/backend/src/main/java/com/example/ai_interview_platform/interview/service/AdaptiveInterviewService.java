@@ -127,6 +127,17 @@ public class AdaptiveInterviewService {
         sessionRepository.save(session);
     }
 
+    @Transactional
+    public void abandonActiveInterviews(Long userId) {
+        List<InterviewSession> activeSessions = sessionRepository.findAllByUserIdAndStatus(userId, SessionStatus.IN_PROGRESS);
+        for (InterviewSession session : activeSessions) {
+            session.setStatus(SessionStatus.ABANDONED);
+            session.setCompletedAt(LocalDateTime.now());
+            sessionRepository.save(session);
+            log.info("Abandoned active interview session {} for user {}", session.getId(), userId);
+        }
+    }
+
     private AdaptiveAIResponse generateNextQuestion(InterviewSession session, List<InterviewTurn> history) {
         Long userId = (session != null && session.getUser() != null) ? session.getUser().getId() : null;
         ResolvedGeminiCredentials credentials = keyResolutionService.resolveForUser(userId);

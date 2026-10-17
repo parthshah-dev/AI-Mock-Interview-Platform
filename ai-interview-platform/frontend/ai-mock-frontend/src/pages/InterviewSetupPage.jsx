@@ -17,7 +17,7 @@ import { getAllResumes } from '../services/resumeService'
 import { getAllJobDescriptions } from '../services/jobService'
 import { getAllMatches, createMatch } from '../services/matchService'
 import { fetchCurrentUser } from '../services/dashboardService'
-import { startInterview, fetchMockUsage } from '../services/interviewService'
+import { startInterview, fetchMockUsage, abandonActiveInterviews } from '../services/interviewService'
 import { getValidAccessToken, clearAuthTokens } from '../services/authService'
 
 export default function InterviewSetupPage({ onNavigate }) {
@@ -643,6 +643,28 @@ export default function InterviewSetupPage({ onNavigate }) {
                 <div className="flex-1">
                   <p className="font-bold">Unable to start mock interview</p>
                   <p className="mt-0.5 text-rose-600 leading-relaxed">{startError}</p>
+                  {startError.toLowerCase().includes('already in progress') && (
+                    <button
+                      type="button"
+                      disabled={isStarting}
+                      onClick={async () => {
+                        setStartError(null)
+                        setIsStarting(true)
+                        try {
+                          await abandonActiveInterviews()
+                          await handleStartInterview()
+                        } catch (e) {
+                          setStartError(e.message || 'Failed to discard session.')
+                        } finally {
+                          setIsStarting(false)
+                        }
+                      }}
+                      className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+                    >
+                      <span>Discard Active Session & Start Now</span>
+                      <span>&rarr;</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

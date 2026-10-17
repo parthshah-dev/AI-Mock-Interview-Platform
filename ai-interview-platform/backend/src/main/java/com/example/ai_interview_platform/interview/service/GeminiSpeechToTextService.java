@@ -29,7 +29,7 @@ public class GeminiSpeechToTextService implements SpeechToTextService {
     @Value("${speech-to-text.api-key:${ai.gemini.api.key:}}")
     private String defaultApiKey;
 
-    @Value("${speech-to-text.model:gemini-2.5-flash}")
+    @Value("${speech-to-text.model:gemini-3.8-flash}")
     private String sttModel;
 
     @Override
@@ -63,17 +63,18 @@ public class GeminiSpeechToTextService implements SpeechToTextService {
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
-            if (credentials.isPersonalKey()) {
-                keyResolutionService.handleAiCallException(credentials, e);
-                return null;
-            }
-            log.error("Primary STT model {} failed: {}. Attempting fallback model gemini-1.5-flash", sttModel, e.getMessage());
+            String fallbackModel = "gemini-3.8-flash".equalsIgnoreCase(sttModel) ? "gemini-3.5-flash-lite" : "gemini-3.8-flash";
+            log.warn("Primary STT model {} failed: {}. Attempting fallback model {}", sttModel, e.getMessage(), fallbackModel);
             try {
                 byte[] audioBytes = audioFile.getBytes();
                 String contentType = resolveMimeType(audioFile);
                 String base64Audio = Base64.getEncoder().encodeToString(audioBytes);
-                return executeTranscriptionRequest("gemini-1.5-flash", contentType, base64Audio, resolvedApiKey);
+                return executeTranscriptionRequest(fallbackModel, contentType, base64Audio, resolvedApiKey);
             } catch (Exception fallbackEx) {
+                if (credentials.isPersonalKey()) {
+                    keyResolutionService.handleAiCallException(credentials, e);
+                    return null;
+                }
                 log.error("Speech-to-text transcription failed on fallback model: {}", fallbackEx.getMessage());
                 throw new BadRequestException("Speech-to-text transcription failed. Please try recording again or answer in text.");
             }

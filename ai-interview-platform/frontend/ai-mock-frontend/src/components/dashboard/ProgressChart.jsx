@@ -81,8 +81,8 @@ export default function ProgressChart({ performanceTrend = [], isLoading = false
               <div className="absolute inset-x-0 top-1/2 border-b border-dashed border-slate-100 pointer-events-none" />
 
               {displayItems.map((item, index) => {
-                const score = Math.max(0, Math.min(10, item.score))
-                const barHeightPercent = Math.max(12, Math.round((score / 10) * 100))
+                const score = Math.max(0, Math.min(100, item.score))
+                const barHeightPercent = Math.max(12, Math.round((score / 100) * 100))
                 const isHovered = hoveredIndex === index
 
                 return (
@@ -94,7 +94,7 @@ export default function ProgressChart({ performanceTrend = [], isLoading = false
                   >
                     {isHovered && (
                       <div className="absolute -top-10 bg-slate-900 text-white text-[11px] font-semibold py-1 px-2.5 rounded-lg shadow-lg whitespace-nowrap z-20 pointer-events-none transition-all">
-                        <div>Score: {score.toFixed(1)}/10</div>
+                        <div>Score: {score % 1 === 0 ? score : score.toFixed(1)}/100</div>
                         {item.role && <div className="text-[9px] text-slate-300 font-normal truncate max-w-[120px]">{item.role}</div>}
                       </div>
                     )}

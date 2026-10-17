@@ -27,7 +27,7 @@ public class ResumeAIService {
     private final ObjectMapper objectMapper;
     private final GeminiKeyResolutionService keyResolutionService;
 
-    @Value("${ai.gemini.model:gemini-2.5-flash}")
+    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String geminiModel;
 
     public ResumeExtractionResponse extractResumeData(String rawText) {

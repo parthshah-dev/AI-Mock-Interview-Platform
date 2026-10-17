@@ -331,6 +331,12 @@ export async function logoutUser() {
   const token = getAccessToken()
   try {
     if (token) {
+      await fetch(`${API_BASE_URL}/api/interviews/abandon-active`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }).catch(() => null)
       await fetch(`${API_BASE_URL}/api/auth/logout`, {
         method: 'POST',
         headers: {

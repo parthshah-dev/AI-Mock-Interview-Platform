@@ -102,6 +102,14 @@ public class InterviewController {
         return ResponseEntity.ok(ApiResponse.success("Interview abandoned successfully", null));
     }
 
+    @PostMapping("/abandon-active")
+    public ResponseEntity<ApiResponse<Void>> abandonActiveInterviews(
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        adaptiveService.abandonActiveInterviews(userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Active interview sessions abandoned successfully", null));
+    }
+
     @GetMapping("/{id}/evaluations")
     public ResponseEntity<ApiResponse<List<EvaluationResponse>>> getEvaluations(
             @PathVariable Long id,

@@ -14,6 +14,9 @@ import com.example.ai_interview_platform.repository.RefreshTokenRepository;
 import com.example.ai_interview_platform.repository.UserRepository;
 import com.example.ai_interview_platform.security.JwtTokenProvider;
 import com.example.ai_interview_platform.security.UserPrincipal;
+import com.example.ai_interview_platform.interview.entity.InterviewSession;
+import com.example.ai_interview_platform.interview.enums.SessionStatus;
+import com.example.ai_interview_platform.interview.repository.InterviewSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -26,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +43,7 @@ public class AuthService {
     private final JwtTokenProvider tokenProvider;
     private final RefreshTokenService refreshTokenService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final InterviewSessionRepository interviewSessionRepository;
 
     @Value("${jwt.access-token.expiration}")
     private long jwtExpirationInMs;
@@ -151,7 +156,16 @@ public class AuthService {
 
     @Transactional
     public void logout(UserPrincipal userPrincipal) {
-        refreshTokenService.deleteByUserId(userPrincipal.getId());
+        if (userPrincipal != null && userPrincipal.getId() != null) {
+            List<InterviewSession> activeSessions =
+                    interviewSessionRepository.findAllByUserIdAndStatus(userPrincipal.getId(), SessionStatus.IN_PROGRESS);
+            for (InterviewSession s : activeSessions) {
+                s.setStatus(SessionStatus.ABANDONED);
+                s.setCompletedAt(LocalDateTime.now());
+                interviewSessionRepository.save(s);
+            }
+            refreshTokenService.deleteByUserId(userPrincipal.getId());
+        }
     }
 
     private void generateAndSendOtp(User user) {
