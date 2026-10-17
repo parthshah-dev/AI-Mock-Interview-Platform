@@ -102,14 +102,33 @@ public class InterviewStrategyService {
     }
 
     private String buildPrompt(Resume resume, JobDescription jd, MatchReport matchReport, StartInterviewRequest config) {
-        String resumeSummary = "Skills: " + String.join(", ", resume.getSkills()) + 
-            "\nExperience: " + resume.getExperience().stream().map(e -> e.getJobTitle()).collect(Collectors.joining(", "));
-        
-        String jdSummary = "Required: " + String.join(", ", jd.getRequiredSkills());
-        
-        String matchSummary = "Matching: " + matchReport.getMatchingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", ")) +
-            "\nMissing: " + matchReport.getMissingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", ")) +
-            "\nWeak Areas: " + String.join(", ", matchReport.getWeakAreas());
+        String resumeSkills = (resume != null && resume.getSkills() != null && !resume.getSkills().isEmpty())
+                ? String.join(", ", resume.getSkills())
+                : "General technical background";
+        String resumeExp = (resume != null && resume.getExperience() != null && !resume.getExperience().isEmpty())
+                ? resume.getExperience().stream().map(e -> e.getJobTitle() + (e.getCompany() != null ? " at " + e.getCompany() : "")).collect(Collectors.joining(", "))
+                : "Not specified";
+        String resumeSummary = "Skills: " + resumeSkills + "\nExperience: " + resumeExp;
+
+        String jdSummary = (jd != null && jd.getRequiredSkills() != null && !jd.getRequiredSkills().isEmpty())
+                ? "Required: " + String.join(", ", jd.getRequiredSkills())
+                : "No specific job description provided. Align questions with candidate resume skills and the selected target role (" + config.getRole() + ").";
+
+        String matchSummary;
+        if (matchReport != null) {
+            String matching = (matchReport.getMatchingSkills() != null)
+                    ? matchReport.getMatchingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", "))
+                    : "None";
+            String missing = (matchReport.getMissingSkills() != null)
+                    ? matchReport.getMissingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", "))
+                    : "None";
+            String weak = (matchReport.getWeakAreas() != null)
+                    ? String.join(", ", matchReport.getWeakAreas())
+                    : "None";
+            matchSummary = "Matching: " + matching + "\nMissing: " + missing + "\nWeak Areas: " + weak;
+        } else {
+            matchSummary = "No match report provided. Directly assess candidate's stated resume competencies, projects, and real-world experience for the " + config.getRole() + " role.";
+        }
 
         return "You are an expert technical interviewer designing an adaptive interview.\n\n" +
                "Your job is to create the initial interview strategy and first question.\n\n" +

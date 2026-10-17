@@ -191,14 +191,22 @@ public class AdaptiveInterviewService {
                 ? match.getMissingSkills().stream().map(s -> s.getSkill()).collect(Collectors.joining(", "))
                 : "";
 
+        String candidateSkills = (resume != null && resume.getSkills() != null && !resume.getSkills().isEmpty())
+                ? String.join(", ", resume.getSkills())
+                : "Technical background";
+        String candidateStrengths = !strongAreas.isBlank() ? strongAreas : candidateSkills;
+        String candidateGaps = (!weakAreas.isBlank() || !missingSkills.isBlank())
+                ? (weakAreas + (!weakAreas.isBlank() && !missingSkills.isBlank() ? ", " : "") + missingSkills)
+                : "Assess conceptual depth, architectural trade-offs, and practical edge-case handling across candidate skills";
+
         return "You are an expert adaptive technical interviewer.\n\n" +
                "Your job is to analyze the candidate's latest answer, the conversation history, and the interview configuration to generate the NEXT question.\n\n" +
                "Configuration:\n" +
                "Role: " + session.getRole() + "\n" +
                "Difficulty: " + session.getDifficulty() + "\n" +
                "Type: " + session.getInterviewType() + "\n\n" +
-               "Candidate Strengths (from Resume Match): " + strongAreas + "\n" +
-               "Candidate Weaknesses/Missing: " + weakAreas + ", " + missingSkills + "\n\n" +
+               "Candidate Strengths: " + candidateStrengths + "\n" +
+               "Candidate Weaknesses/Missing: " + candidateGaps + "\n\n" +
                "Conversation History:\n" + historyStr.toString() + "\n" +
                "Task:\n" +
                "Determine whether to DRILL_DOWN into the latest answer or move to the NEXT_TOPIC.\n" +

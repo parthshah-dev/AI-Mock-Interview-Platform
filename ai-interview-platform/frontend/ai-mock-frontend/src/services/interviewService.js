@@ -5,8 +5,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 export async function startInterview(payload) {
   const body = {
     resumeId: Number(payload.resumeId),
-    jobDescriptionId: Number(payload.jobDescriptionId),
-    matchReportId: Number(payload.matchReportId),
+    jobDescriptionId: payload.jobDescriptionId ? Number(payload.jobDescriptionId) : null,
+    matchReportId: payload.matchReportId ? Number(payload.matchReportId) : null,
     role: String(payload.role || '').trim(),
     difficulty: payload.difficulty,
     interviewType: payload.interviewType,

@@ -12,7 +12,7 @@ export default function InterviewReviewSummary({
   const selectedReport = matchReports.find((m) => String(m.id) === String(formState.matchReportId))
 
   const resumeName = selectedResume ? resolveResumeDisplayName(selectedResume) : 'No Resume Selected'
-  const jobTitle = selectedJob ? selectedJob.title : 'No Job Selected'
+  const jobTitle = selectedJob ? selectedJob.title : 'None (Resume-only interview)'
   const companyName = selectedJob?.companyName || ''
 
   const formatDate = (isoString) => {
@@ -177,11 +177,15 @@ export default function InterviewReviewSummary({
           <div className="flex items-center gap-3 min-w-0">
             <div className="text-right min-w-0">
               <span className="font-bold text-slate-900 block truncate">
-                {selectedReport ? `${Math.round(selectedReport.overallScore)}% Match – ${selectedReport.jobTitle}` : 'Report Linked'}
+                {selectedReport ? `${Math.round(selectedReport.overallScore)}% Match – ${selectedReport.jobTitle}` : 'None (Optional)'}
               </span>
-              {selectedReport?.createdAt && (
+              {selectedReport?.createdAt ? (
                 <span className="text-xs text-slate-400 block truncate">
                   Created on {formatDate(selectedReport.createdAt)}
+                </span>
+              ) : (
+                <span className="text-xs text-slate-400 block truncate">
+                  No match report linked
                 </span>
               )}
             </div>

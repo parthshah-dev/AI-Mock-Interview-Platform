@@ -72,15 +72,21 @@ public class InterviewInitializationService {
         Resume resume = resumeRepository.findByIdAndUserId(request.getResumeId(), userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume not found or unauthorized"));
 
-        JobDescription jd = jobRepository.findByIdAndUserId(request.getJobDescriptionId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job description not found or unauthorized"));
+        JobDescription jd = null;
+        if (request.getJobDescriptionId() != null) {
+            jd = jobRepository.findByIdAndUserId(request.getJobDescriptionId(), userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Job description not found or unauthorized"));
+        }
 
-        MatchReport matchReport = matchRepository.findByIdAndUserId(request.getMatchReportId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Match report not found or unauthorized"));
+        MatchReport matchReport = null;
+        if (request.getMatchReportId() != null) {
+            matchReport = matchRepository.findByIdAndUserId(request.getMatchReportId(), userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Match report not found or unauthorized"));
 
-        if (!matchReport.getResume().getId().equals(resume.getId()) || 
-            !matchReport.getJobDescription().getId().equals(jd.getId())) {
-            throw new BadRequestException("Invalid resource combination: Match report does not correspond to the provided resume and job description.");
+            if (!matchReport.getResume().getId().equals(resume.getId()) || 
+                (jd != null && !matchReport.getJobDescription().getId().equals(jd.getId()))) {
+                throw new BadRequestException("Invalid resource combination: Match report does not correspond to the provided resume and job description.");
+            }
         }
 
         MockUsageReservation reservation = usageService.acquireAllowance(user);
@@ -90,12 +96,15 @@ public class InterviewInitializationService {
 
             InterviewStrategyAIResponse strategy = strategyService.generateStrategy(resume, jd, matchReport, request, userId);
 
+            final JobDescription sessionJd = jd;
+            final MatchReport sessionMatchReport = matchReport;
+
             return new TransactionTemplate(transactionManager).execute(status -> {
                 InterviewSession session = InterviewSession.builder()
                         .user(user)
                         .resume(resume)
-                        .jobDescription(jd)
-                        .matchReport(matchReport)
+                        .jobDescription(sessionJd)
+                        .matchReport(sessionMatchReport)
                         .role(request.getRole())
                         .difficulty(request.getDifficulty())
                         .interviewType(request.getInterviewType())

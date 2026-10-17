@@ -151,6 +151,13 @@ export default function InterviewSetupPage({ onNavigate }) {
   }, [matchingPairReport, formState.matchReportId])
 
   const handleSelectReport = (report) => {
+    if (!report) {
+      setFormState((prev) => ({
+        ...prev,
+        matchReportId: '',
+      }))
+      return
+    }
     setFormState((prev) => ({
       ...prev,
       matchReportId: String(report.id),
@@ -162,9 +169,11 @@ export default function InterviewSetupPage({ onNavigate }) {
 
   const handleSelectResume = (resumeId) => {
     setFormState((prev) => {
-      const pair = matches.find(
-        (m) => String(m.resumeId) === String(resumeId) && String(m.jobDescriptionId) === String(prev.jobDescriptionId)
-      )
+      const pair = prev.jobDescriptionId
+        ? matches.find(
+            (m) => String(m.resumeId) === String(resumeId) && String(m.jobDescriptionId) === String(prev.jobDescriptionId)
+          )
+        : null
       return {
         ...prev,
         resumeId: String(resumeId),
@@ -176,12 +185,14 @@ export default function InterviewSetupPage({ onNavigate }) {
   const handleSelectJob = (jobId) => {
     const job = jobs.find((j) => String(j.id) === String(jobId))
     setFormState((prev) => {
-      const pair = matches.find(
-        (m) => String(m.resumeId) === String(prev.resumeId) && String(m.jobDescriptionId) === String(jobId)
-      )
+      const pair = jobId && prev.resumeId
+        ? matches.find(
+            (m) => String(m.resumeId) === String(prev.resumeId) && String(m.jobDescriptionId) === String(jobId)
+          )
+        : null
       return {
         ...prev,
-        jobDescriptionId: String(jobId),
+        jobDescriptionId: jobId ? String(jobId) : '',
         matchReportId: pair ? String(pair.id) : '',
         role: job?.title || prev.role,
       }
@@ -239,14 +250,6 @@ export default function InterviewSetupPage({ onNavigate }) {
     if (stepNumber === 2) {
       if (!formState.resumeId) {
         setStepError('Please select an analyzed resume.')
-        return false
-      }
-      if (!formState.jobDescriptionId) {
-        setStepError('Please select a target job description.')
-        return false
-      }
-      if (!formState.matchReportId) {
-        setStepError('A match report between this resume and job description is required.')
         return false
       }
       return true
@@ -501,7 +504,7 @@ export default function InterviewSetupPage({ onNavigate }) {
                     Select Your Documents
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Your interview questions will be dynamically personalized based on this pair.
+                    Your interview questions will be dynamically personalized based on your resume and optional target job.
                   </p>
                 </div>
               </div>

@@ -10,9 +10,7 @@ import lombok.Data;
 public class StartInterviewRequest {
     @NotNull(message = "Resume ID is required")
     private Long resumeId;
-    @NotNull(message = "Job Description ID is required")
     private Long jobDescriptionId;
-    @NotNull(message = "Match Report ID is required")
     private Long matchReportId;
     @NotBlank(message = "Role is required")
     private String role;
