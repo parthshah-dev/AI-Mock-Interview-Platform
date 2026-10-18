@@ -19,6 +19,14 @@ public class PracticeController {
 
     private final PracticeEngineService practiceEngineService;
 
+    @GetMapping("/dashboard")
+    public ResponseEntity<ApiResponse<PracticeDashboardDto>> getPracticeDashboard(
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeDashboardDto dashboard = practiceEngineService.getPracticeDashboard(userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice dashboard retrieved successfully", dashboard));
+    }
+
     @PostMapping("/generate")
     public ResponseEntity<ApiResponse<PracticeSessionResponse>> generatePracticeSession(
             @Valid @RequestBody GeneratePracticeRequest request,
@@ -26,6 +34,45 @@ public class PracticeController {
 
         PracticeSessionResponse response = practiceEngineService.generatePracticeSession(request, userPrincipal.getId());
         return ResponseEntity.ok(ApiResponse.success("Practice session generated successfully", response));
+    }
+
+    @GetMapping("/{practiceId}")
+    public ResponseEntity<ApiResponse<PracticeSessionResponse>> getPracticeSession(
+            @PathVariable Long practiceId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeSessionResponse response = practiceEngineService.getPracticeSession(practiceId, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice session retrieved successfully", response));
+    }
+
+    @PutMapping("/{practiceId}/answers/{questionId}")
+    public ResponseEntity<ApiResponse<PracticeQuestionDto>> saveAnswer(
+            @PathVariable Long practiceId,
+            @PathVariable Long questionId,
+            @RequestBody SaveAnswerRequest request,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeQuestionDto response = practiceEngineService.saveAnswer(practiceId, questionId, request, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Answer saved successfully", response));
+    }
+
+    @PostMapping("/{practiceId}/submit")
+    public ResponseEntity<ApiResponse<PracticeSessionResponse>> submitTest(
+            @PathVariable Long practiceId,
+            @RequestBody(required = false) SubmitTestRequest request,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeSessionResponse response = practiceEngineService.submitTest(practiceId, request, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice test submitted successfully", response));
+    }
+
+    @GetMapping("/{practiceId}/result")
+    public ResponseEntity<ApiResponse<PracticeSessionResponse>> getTestResult(
+            @PathVariable Long practiceId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeSessionResponse response = practiceEngineService.getPracticeSession(practiceId, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice test result retrieved successfully", response));
     }
 
     @PostMapping("/evaluate")
@@ -37,13 +84,33 @@ public class PracticeController {
         return ResponseEntity.ok(ApiResponse.success("Practice answer evaluated successfully", response));
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<PracticeSessionResponse>> getPracticeSession(
-            @PathVariable Long id,
+    @PostMapping("/{practiceId}/evaluate")
+    public ResponseEntity<ApiResponse<PracticeEvaluateResponse>> evaluateAnswerWithPath(
+            @PathVariable Long practiceId,
+            @Valid @RequestBody EvaluatePracticeRequest request,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
 
-        PracticeSessionResponse response = practiceEngineService.getPracticeSession(id, userPrincipal.getId());
-        return ResponseEntity.ok(ApiResponse.success("Practice session retrieved successfully", response));
+        request.setPracticeSessionId(practiceId);
+        PracticeEvaluateResponse response = practiceEngineService.evaluateAnswer(request, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice answer evaluated successfully", response));
+    }
+
+    @PostMapping("/{practiceId}/end")
+    public ResponseEntity<ApiResponse<PracticeSessionResponse>> endPracticeSession(
+            @PathVariable Long practiceId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeSessionResponse response = practiceEngineService.abandonPracticeSession(practiceId, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice session ended successfully", response));
+    }
+
+    @PostMapping("/{practiceId}/abandon")
+    public ResponseEntity<ApiResponse<PracticeSessionResponse>> abandonPracticeSession(
+            @PathVariable Long practiceId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        PracticeSessionResponse response = practiceEngineService.abandonPracticeSession(practiceId, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Practice session ended successfully", response));
     }
 
     @GetMapping("/history")

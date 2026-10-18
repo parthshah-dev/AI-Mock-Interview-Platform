@@ -1,28 +1,27 @@
 package com.example.ai_interview_platform.practice.service;
 
+import com.example.ai_interview_platform.ai.dto.ResolvedGeminiCredentials;
+import com.example.ai_interview_platform.ai.service.GeminiKeyResolutionService;
 import com.example.ai_interview_platform.analytics.dto.ImprovementRecommendationDto;
 import com.example.ai_interview_platform.analytics.dto.ScoreBreakdownDto;
+import com.example.ai_interview_platform.analytics.dto.TopicPerformanceDto;
 import com.example.ai_interview_platform.entity.User;
 import com.example.ai_interview_platform.exception.BadRequestException;
 import com.example.ai_interview_platform.exception.ResourceNotFoundException;
 import com.example.ai_interview_platform.interview.entity.AnswerEvaluation;
-import com.example.ai_interview_platform.interview.entity.InterviewRubric;
 import com.example.ai_interview_platform.interview.entity.InterviewSession;
 import com.example.ai_interview_platform.interview.entity.InterviewTurn;
 import com.example.ai_interview_platform.interview.enums.EvaluationStatus;
 import com.example.ai_interview_platform.interview.repository.AnswerEvaluationRepository;
-import com.example.ai_interview_platform.interview.repository.InterviewRubricRepository;
 import com.example.ai_interview_platform.interview.repository.InterviewSessionRepository;
-import com.example.ai_interview_platform.interview.repository.InterviewTurnRepository;
 import com.example.ai_interview_platform.practice.dto.*;
 import com.example.ai_interview_platform.practice.entity.PracticeQuestion;
 import com.example.ai_interview_platform.practice.entity.PracticeSession;
+import com.example.ai_interview_platform.practice.enums.PracticeMode;
 import com.example.ai_interview_platform.practice.enums.PracticeSessionStatus;
 import com.example.ai_interview_platform.practice.repository.PracticeQuestionRepository;
 import com.example.ai_interview_platform.practice.repository.PracticeSessionRepository;
 import com.example.ai_interview_platform.repository.UserRepository;
-import com.example.ai_interview_platform.ai.dto.ResolvedGeminiCredentials;
-import com.example.ai_interview_platform.ai.service.GeminiKeyResolutionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +37,6 @@ import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -53,8 +51,6 @@ public class PracticeEngineService {
     private final PracticeSessionRepository practiceSessionRepository;
     private final PracticeQuestionRepository practiceQuestionRepository;
     private final InterviewSessionRepository interviewSessionRepository;
-    private final InterviewTurnRepository interviewTurnRepository;
-    private final InterviewRubricRepository rubricRepository;
     private final AnswerEvaluationRepository evaluationRepository;
     private final UserRepository userRepository;
     private final RestTemplate restTemplate;
@@ -65,83 +61,251 @@ public class PracticeEngineService {
     @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String geminiModel;
 
-    public PracticeSessionResponse generatePracticeSession(GeneratePracticeRequest request, Long userId) {
-        if (request.getTopic() == null || request.getTopic().trim().isEmpty()) {
-            throw new BadRequestException("Topic is required.");
+    @Transactional(readOnly = true)
+    public PracticeDashboardDto getPracticeDashboard(Long userId) {
+        List<PracticeSession> allPracticeSessions = practiceSessionRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
+        List<PracticeSession> completedPracticeSessions = allPracticeSessions.stream()
+                .filter(s -> s.getStatus() == PracticeSessionStatus.COMPLETED)
+                .toList();
+
+        int questionsPracticed = 0;
+        for (PracticeSession ps : allPracticeSessions) {
+            List<PracticeQuestion> qs = practiceQuestionRepository.findAllByPracticeSessionIdOrderByQuestionNumberAsc(ps.getId());
+            questionsPracticed += (int) qs.stream().filter(q -> q.getSelectedOption() != null || q.getCandidateAnswer() != null).count();
         }
 
-        final String topic = request.getTopic().trim();
-        final int questionCount = request.getQuestionCount() != null
-                ? Math.min(Math.max(request.getQuestionCount(), 1), 10)
-                : 5;
+        Double avgPracticeScore = null;
+        if (!completedPracticeSessions.isEmpty()) {
+            double sum = completedPracticeSessions.stream()
+                    .filter(s -> s.getOverallScore() != null)
+                    .mapToDouble(PracticeSession::getOverallScore)
+                    .sum();
+            long count = completedPracticeSessions.stream().filter(s -> s.getOverallScore() != null).count();
+            if (count > 0) {
+                avgPracticeScore = roundToOneDecimal(sum / count);
+            }
+        }
+
+        List<AnswerEvaluation> allEvaluations = evaluationRepository.findAllByUserIdWithTurn(userId);
+        List<AnswerEvaluation> completedEvaluations = allEvaluations.stream()
+                .filter(e -> e.getStatus() == EvaluationStatus.COMPLETED && e.getInterviewTurn() != null)
+                .toList();
+
+        Map<String, List<AnswerEvaluation>> evalsByTopic = new LinkedHashMap<>();
+        for (AnswerEvaluation eval : completedEvaluations) {
+            String topic = resolveTopicForTurn(eval.getInterviewTurn());
+            evalsByTopic.computeIfAbsent(topic, k -> new ArrayList<>()).add(eval);
+        }
+
+        List<PracticeTopicCardDto> allTopicCards = new ArrayList<>();
+        List<PracticeTopicCardDto> recommendedTopicCards = new ArrayList<>();
+
+        for (Map.Entry<String, List<AnswerEvaluation>> entry : evalsByTopic.entrySet()) {
+            String topicName = entry.getKey();
+            List<AnswerEvaluation> evals = entry.getValue();
+
+            double avgScore = evals.stream().mapToDouble(this::calculateAnswerScore).average().orElse(0.0);
+            double roundedScore = roundToOneDecimal(avgScore);
+            double scoreOutOfTen = roundToOneDecimal(roundedScore / 10.0);
+
+            long interviewsCount = evals.stream()
+                    .map(e -> e.getInterviewTurn().getSession().getId())
+                    .distinct()
+                    .count();
+
+            String priority;
+            String priorityLabel;
+            if (roundedScore < 50.0) {
+                priority = "HIGH";
+                priorityLabel = "High Priority";
+            } else if (roundedScore < 70.0) {
+                priority = "NEEDS_IMPROVEMENT";
+                priorityLabel = "Needs Improvement";
+            } else {
+                priority = "STRONG";
+                priorityLabel = "Strong";
+            }
+
+            String reason = null;
+            for (AnswerEvaluation e : evals) {
+                if (e.getWeaknesses() != null && !e.getWeaknesses().isEmpty()) {
+                    reason = e.getWeaknesses().get(0);
+                    break;
+                }
+            }
+            if (reason == null) {
+                reason = "Focus on reinforcing key concepts, trade-offs, and core fundamentals.";
+            }
+
+            PracticeTopicCardDto card = PracticeTopicCardDto.builder()
+                    .topic(topicName)
+                    .score(roundedScore)
+                    .scoreOutOfTen(scoreOutOfTen)
+                    .priority(priority)
+                    .priorityLabel(priorityLabel)
+                    .questionCount(evals.size())
+                    .interviewsCount((int) interviewsCount)
+                    .reason(reason)
+                    .build();
+
+            allTopicCards.add(card);
+            if (!"STRONG".equals(priority)) {
+                recommendedTopicCards.add(card);
+            }
+        }
+
+        recommendedTopicCards.sort(Comparator.comparing(PracticeTopicCardDto::getScore));
+        allTopicCards.sort(Comparator.comparing(PracticeTopicCardDto::getScore));
+
+        List<String> defaultCatalog = List.of(
+                "Java",
+                "Spring Boot",
+                "DSA",
+                "DBMS",
+                "Operating Systems",
+                "Computer Networks",
+                "SQL",
+                "OOP",
+                "REST APIs",
+                "System Design"
+        );
+
+        for (String catTopic : defaultCatalog) {
+            boolean exists = allTopicCards.stream().anyMatch(c -> c.getTopic().equalsIgnoreCase(catTopic));
+            if (!exists) {
+                allTopicCards.add(PracticeTopicCardDto.builder()
+                        .topic(catTopic)
+                        .score(null)
+                        .scoreOutOfTen(null)
+                        .priority(null)
+                        .priorityLabel(null)
+                        .questionCount(0)
+                        .interviewsCount(0)
+                        .reason("Essential technical competency.")
+                        .build());
+            }
+        }
+
+        List<InterviewSession> userSessions = interviewSessionRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
+        List<PracticeSourceInterviewDto> completedInterviews = userSessions.stream()
+                .filter(s -> s.getStatus() == com.example.ai_interview_platform.interview.enums.SessionStatus.COMPLETED)
+                .map(s -> PracticeSourceInterviewDto.builder()
+                        .id(s.getId())
+                        .role(s.getRole())
+                        .date(s.getStartedAt() != null ? s.getStartedAt() : s.getCreatedAt())
+                        .overallScore(s.getOverallScore())
+                        .questionCount(s.getQuestionCount())
+                        .build())
+                .toList();
+
+        List<PracticeHistoryItemDto> recentSessions = allPracticeSessions.stream()
+                .limit(10)
+                .map(s -> PracticeHistoryItemDto.builder()
+                        .id(s.getId())
+                        .topic(s.getTopic())
+                        .mode(s.getMode() != null ? s.getMode() : PracticeMode.MCQ_TEST)
+                        .difficulty(s.getDifficulty() != null ? s.getDifficulty() : "MIXED")
+                        .questionCount(s.getQuestionCount())
+                        .status(s.getStatus())
+                        .overallScore(s.getOverallScore())
+                        .correctCount(s.getCorrectCount())
+                        .createdAt(s.getCreatedAt())
+                        .completedAt(s.getCompletedAt())
+                        .build())
+                .toList();
+
+        PracticeDashboardSummaryDto summary = PracticeDashboardSummaryDto.builder()
+                .weakTopicsIdentified(recommendedTopicCards.size())
+                .practiceSessionsCompleted(completedPracticeSessions.size())
+                .questionsPracticed(questionsPracticed)
+                .averagePracticeScore(avgPracticeScore)
+                .build();
+
+        return PracticeDashboardDto.builder()
+                .summary(summary)
+                .recommendedTopics(recommendedTopicCards)
+                .allTopics(allTopicCards)
+                .completedInterviews(completedInterviews)
+                .recentSessions(recentSessions)
+                .build();
+    }
+
+    public PracticeSessionResponse generatePracticeSession(GeneratePracticeRequest request, Long userId) {
+        String topic = request.getEffectiveTopic();
+        if (topic == null || topic.trim().isEmpty()) {
+            throw new BadRequestException("At least one practice topic is required.");
+        }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        InterviewSession sourceSession = null;
-        List<String> topicWeaknesses = new ArrayList<>();
-        List<String> priorQuestions = new ArrayList<>();
-        String role = null;
-        String difficulty = null;
-
-        if (request.getSourceInterviewId() != null) {
-            sourceSession = interviewSessionRepository.findByIdAndUserId(request.getSourceInterviewId(), userId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Source interview session not found or unauthorized"));
-
-            role = sourceSession.getRole();
-            difficulty = sourceSession.getDifficulty() != null ? sourceSession.getDifficulty().name() : null;
-
-            List<AnswerEvaluation> evaluations = evaluationRepository.findAllBySessionIdWithTurnOrderByTurnNumberAsc(sourceSession.getId());
-            for (AnswerEvaluation eval : evaluations) {
-                if (eval.getStatus() == EvaluationStatus.COMPLETED && eval.getInterviewTurn() != null) {
-                    InterviewTurn turn = eval.getInterviewTurn();
-                    boolean matchesTopic = (turn.getQuestionText() != null && turn.getQuestionText().toLowerCase().contains(topic.toLowerCase()))
-                            || (turn.getExpectedAnswerTopics() != null && turn.getExpectedAnswerTopics().stream().anyMatch(t -> t.toLowerCase().contains(topic.toLowerCase())));
-
-                    if (matchesTopic) {
-                        priorQuestions.add(turn.getQuestionText());
-                        if (eval.getWeaknesses() != null) {
-                            topicWeaknesses.addAll(eval.getWeaknesses());
-                        }
-                    }
-                }
-            }
-        } else {
-            List<InterviewSession> pastSessions = interviewSessionRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
-            if (!pastSessions.isEmpty()) {
-                InterviewSession latest = pastSessions.get(0);
-                role = latest.getRole();
-                difficulty = latest.getDifficulty() != null ? latest.getDifficulty().name() : null;
-            }
-        }
+        PracticeMode mode = request.getMode() != null ? request.getMode() : PracticeMode.MCQ_TEST;
+        String difficulty = request.getDifficulty() != null ? request.getDifficulty().toUpperCase() : "MIXED";
 
         ResolvedGeminiCredentials credentials = keyResolutionService.resolveForUser(userId);
         if (credentials.getApiKey() == null || credentials.getApiKey().trim().isEmpty()) {
             throw new BadRequestException("AI service configuration is missing. API key not set.");
         }
 
+        if (mode == PracticeMode.REVISION_NOTES) {
+            String notesContent;
+            try {
+                notesContent = generateRevisionNotesWithAI(topic, request.getEffectiveTopics(), difficulty, credentials);
+            } catch (Exception e) {
+                keyResolutionService.handleAiCallException(credentials, e);
+                return null;
+            }
+
+            if (notesContent == null || notesContent.trim().isEmpty()) {
+                throw new BadRequestException("Failed to generate revision notes. Please try again.");
+            }
+
+            PracticeSession session = PracticeSession.builder()
+                    .user(user)
+                    .topic(topic)
+                    .mode(PracticeMode.REVISION_NOTES)
+                    .difficulty(difficulty)
+                    .questionCount(0)
+                    .status(PracticeSessionStatus.COMPLETED)
+                    .revisionNotes(notesContent)
+                    .completedAt(LocalDateTime.now())
+                    .build();
+
+            PracticeSession saved = practiceSessionRepository.save(session);
+            return mapToSessionResponse(saved, true);
+        }
+
+        int requestedCount = request.getQuestionCount() != null ? request.getQuestionCount() : 10;
+        if (requestedCount < 10) requestedCount = 10;
+        if (requestedCount > 30) requestedCount = 30;
+        final int questionCount = requestedCount;
+
+        List<String> requestedTopics = request.getEffectiveTopics();
+
         PracticeQuestionsAIResponse aiResponse;
         try {
-            aiResponse = generateQuestionsWithAI(topic, questionCount, role, difficulty, topicWeaknesses, priorQuestions, credentials);
+            aiResponse = generateMCQQuestionsWithAI(topic, requestedTopics, questionCount, difficulty, credentials);
         } catch (Exception e) {
             keyResolutionService.handleAiCallException(credentials, e);
             return null;
         }
 
         if (aiResponse == null || aiResponse.getQuestions() == null || aiResponse.getQuestions().size() != questionCount) {
-            throw new BadRequestException("AI failed to generate the required number of practice questions. Please try again.");
+            throw new BadRequestException("AI failed to generate exactly " + questionCount + " MCQ questions. Please try again.");
         }
 
-        final InterviewSession finalSourceSession = sourceSession;
         final PracticeQuestionsAIResponse finalAiResponse = aiResponse;
+        final String finalTopic = topic;
 
         PracticeSession savedSession = new TransactionTemplate(transactionManager).execute(status -> {
             PracticeSession session = PracticeSession.builder()
                     .user(user)
-                    .topic(topic)
-                    .sourceInterviewSession(finalSourceSession)
+                    .topic(finalTopic)
+                    .mode(PracticeMode.MCQ_TEST)
+                    .difficulty(difficulty)
                     .questionCount(questionCount)
                     .currentQuestionIndex(1)
+                    .durationMinutes(request.getDurationMinutes())
                     .status(PracticeSessionStatus.IN_PROGRESS)
                     .build();
 
@@ -150,13 +314,30 @@ public class PracticeEngineService {
             List<PracticeQuestion> questions = new ArrayList<>();
             for (int i = 0; i < finalAiResponse.getQuestions().size(); i++) {
                 PracticeQuestionsAIResponse.GeneratedQuestionItem item = finalAiResponse.getQuestions().get(i);
+                String qTopic = item.getTopic() != null && !item.getTopic().trim().isEmpty()
+                        ? item.getTopic().trim()
+                        : (requestedTopics.size() == 1 ? requestedTopics.get(0) : finalTopic);
+
+                String corrOpt = item.getCorrectOption() != null ? item.getCorrectOption().trim().toUpperCase() : "A";
+                if (!List.of("A", "B", "C", "D").contains(corrOpt)) {
+                    corrOpt = "A";
+                }
+
                 PracticeQuestion question = PracticeQuestion.builder()
                         .practiceSession(session)
                         .questionNumber(i + 1)
+                        .topic(qTopic)
+                        .difficulty(item.getDifficulty() != null ? item.getDifficulty() : difficulty)
                         .questionText(item.getQuestion().trim())
-                        .expectedAnswerTopics(item.getExpectedAnswerTopics() != null ? new ArrayList<>(item.getExpectedAnswerTopics()) : new ArrayList<>())
+                        .optionA(item.getOptionA() != null ? item.getOptionA().trim() : "")
+                        .optionB(item.getOptionB() != null ? item.getOptionB().trim() : "")
+                        .optionC(item.getOptionC() != null ? item.getOptionC().trim() : "")
+                        .optionD(item.getOptionD() != null ? item.getOptionD().trim() : "")
+                        .correctOption(corrOpt)
+                        .explanation(item.getExplanation() != null ? item.getExplanation().trim() : "")
                         .evaluationStatus(EvaluationStatus.PENDING)
                         .build();
+
                 practiceQuestionRepository.save(question);
                 questions.add(question);
             }
@@ -165,10 +346,134 @@ public class PracticeEngineService {
             return session;
         });
 
-        return mapToSessionResponse(savedSession);
+        return mapToSessionResponse(savedSession, false);
+    }
+
+    @Transactional(readOnly = true)
+    public PracticeSessionResponse getPracticeSession(Long sessionId, Long userId) {
+        PracticeSession session = practiceSessionRepository.findByIdAndUserId(sessionId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Practice session not found or unauthorized"));
+
+        boolean isCompleted = session.getStatus() == PracticeSessionStatus.COMPLETED;
+        return mapToSessionResponse(session, isCompleted);
+    }
+
+    public PracticeQuestionDto saveAnswer(Long sessionId, Long questionId, SaveAnswerRequest request, Long userId) {
+        PracticeSession session = practiceSessionRepository.findByIdAndUserId(sessionId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Practice session not found or unauthorized"));
+
+        if (session.getStatus() != PracticeSessionStatus.IN_PROGRESS) {
+            throw new BadRequestException("Cannot update answer on a session that is already " + session.getStatus());
+        }
+
+        PracticeQuestion question = practiceQuestionRepository.findByIdAndPracticeSessionId(questionId, sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Practice question not found in this session"));
+
+        String opt = request.getSelectedOption() != null ? request.getSelectedOption().trim().toUpperCase() : null;
+        if (opt != null && !opt.isEmpty() && !List.of("A", "B", "C", "D").contains(opt)) {
+            throw new BadRequestException("Selected option must be A, B, C, or D.");
+        }
+
+        question.setSelectedOption(opt);
+        question.setCandidateAnswer(opt);
+        question.setAnsweredAt(LocalDateTime.now());
+        practiceQuestionRepository.save(question);
+
+        session.setCurrentQuestionIndex(question.getQuestionNumber());
+        practiceSessionRepository.save(session);
+
+        return mapToQuestionDto(question, false);
+    }
+
+    public PracticeSessionResponse submitTest(Long sessionId, SubmitTestRequest request, Long userId) {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            PracticeSession session = practiceSessionRepository.findByIdAndUserId(sessionId, userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Practice session not found or unauthorized"));
+
+            if (session.getStatus() == PracticeSessionStatus.COMPLETED) {
+                return mapToSessionResponse(session, true);
+            }
+
+            List<PracticeQuestion> questions = practiceQuestionRepository.findAllByPracticeSessionIdOrderByQuestionNumberAsc(session.getId());
+            int total = questions.size();
+            int correctCount = 0;
+            int incorrectCount = 0;
+            int unansweredCount = 0;
+
+            for (PracticeQuestion q : questions) {
+                String selected = q.getSelectedOption();
+                String correct = q.getCorrectOption();
+
+                if (selected != null && !selected.trim().isEmpty()) {
+                    boolean isMatch = selected.trim().equalsIgnoreCase(correct != null ? correct.trim() : "");
+                    q.setIsCorrect(isMatch);
+                    if (isMatch) {
+                        correctCount++;
+                    } else {
+                        incorrectCount++;
+                    }
+                } else {
+                    q.setIsCorrect(false);
+                    unansweredCount++;
+                }
+                q.setEvaluationStatus(EvaluationStatus.COMPLETED);
+                q.setEvaluatedAt(LocalDateTime.now());
+                practiceQuestionRepository.save(q);
+            }
+
+            double scorePct = total > 0 ? roundToOneDecimal((correctCount * 100.0) / total) : 0.0;
+
+            session.setStatus(PracticeSessionStatus.COMPLETED);
+            session.setCompletedAt(LocalDateTime.now());
+            session.setOverallScore(scorePct);
+            session.setCorrectCount(correctCount);
+            session.setIncorrectCount(incorrectCount);
+            session.setUnansweredCount(unansweredCount);
+            if (request != null && request.getTimeTakenSeconds() != null) {
+                session.setTimeTakenSeconds(request.getTimeTakenSeconds());
+            }
+
+            practiceSessionRepository.save(session);
+            return mapToSessionResponse(session, true);
+        });
+    }
+
+    @Transactional
+    public PracticeSessionResponse abandonPracticeSession(Long sessionId, Long userId) {
+        PracticeSession session = practiceSessionRepository.findByIdAndUserId(sessionId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Practice session not found or unauthorized"));
+
+        if (session.getStatus() == PracticeSessionStatus.IN_PROGRESS) {
+            session.setStatus(PracticeSessionStatus.ABANDONED);
+            session.setCompletedAt(LocalDateTime.now());
+            practiceSessionRepository.save(session);
+        }
+
+        return mapToSessionResponse(session, true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PracticeHistoryItemDto> getPracticeHistory(Long userId) {
+        List<PracticeSession> sessions = practiceSessionRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
+        return sessions.stream().map(s -> PracticeHistoryItemDto.builder()
+                .id(s.getId())
+                .topic(s.getTopic())
+                .mode(s.getMode() != null ? s.getMode() : PracticeMode.MCQ_TEST)
+                .difficulty(s.getDifficulty() != null ? s.getDifficulty() : "MIXED")
+                .questionCount(s.getQuestionCount())
+                .status(s.getStatus())
+                .overallScore(s.getOverallScore())
+                .correctCount(s.getCorrectCount())
+                .createdAt(s.getCreatedAt())
+                .completedAt(s.getCompletedAt())
+                .build()
+        ).toList();
     }
 
     public PracticeEvaluateResponse evaluateAnswer(EvaluatePracticeRequest request, Long userId) {
+        if (request.getPracticeSessionId() == null) {
+            throw new BadRequestException("Practice session ID is required.");
+        }
         if (request.getAnswerText() == null || request.getAnswerText().trim().isEmpty()) {
             throw new BadRequestException("Answer text cannot be blank.");
         }
@@ -193,10 +498,6 @@ public class PracticeEngineService {
             question.setEvaluationStatus(EvaluationStatus.PROCESSING);
             return practiceQuestionRepository.save(question);
         });
-
-        if (questionToEvaluate == null) {
-            throw new BadRequestException("Failed to initialize question evaluation.");
-        }
 
         PracticeEvaluationAIResponse aiResponse = null;
         String errorMessage = null;
@@ -285,7 +586,7 @@ public class PracticeEngineService {
                 if (nextQuestion != null) {
                     session.setCurrentQuestionIndex(nextQuestion.getQuestionNumber());
                     practiceSessionRepository.save(session);
-                    nextQuestionDto = mapToQuestionDto(nextQuestion);
+                    nextQuestionDto = mapToQuestionDto(nextQuestion, false);
                 }
             }
 
@@ -314,119 +615,157 @@ public class PracticeEngineService {
         });
     }
 
-    @Transactional(readOnly = true)
-    public PracticeSessionResponse getPracticeSession(Long sessionId, Long userId) {
-        PracticeSession session = practiceSessionRepository.findByIdAndUserId(sessionId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Practice session not found or unauthorized"));
-
-        return mapToSessionResponse(session);
-    }
-
-    @Transactional(readOnly = true)
-    public List<PracticeHistoryItemDto> getPracticeHistory(Long userId) {
-        List<PracticeSession> sessions = practiceSessionRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
-        return sessions.stream().map(s -> PracticeHistoryItemDto.builder()
-                .id(s.getId())
-                .topic(s.getTopic())
-                .questionCount(s.getQuestionCount())
-                .status(s.getStatus())
-                .overallScore(s.getOverallScore())
-                .createdAt(s.getCreatedAt())
-                .completedAt(s.getCompletedAt())
-                .build()
-        ).toList();
-    }
-
-    private PracticeQuestionsAIResponse generateQuestionsWithAI(
+    private PracticeQuestionsAIResponse generateMCQQuestionsWithAI(
             String topic,
+            List<String> requestedTopics,
             int questionCount,
-            String role,
             String difficulty,
-            List<String> weaknesses,
-            List<String> priorQuestions,
             ResolvedGeminiCredentials credentials) {
 
-        String basePrompt = buildQuestionGenerationPrompt(topic, questionCount, role, difficulty, weaknesses, priorQuestions);
+        String basePrompt = buildMCQPrompt(topic, requestedTopics, questionCount, difficulty);
 
         try {
             PracticeQuestionsAIResponse response = executeGeminiQuestionsRequest(basePrompt, credentials.getApiKey());
-            if (isValidQuestionsResponse(response, questionCount)) {
+            if (isValidMCQResponse(response, questionCount)) {
                 return response;
             }
-            log.warn("First attempt produced invalid practice questions output. Retrying once.");
+            log.warn("First attempt produced invalid MCQ response. Retrying once.");
         } catch (Exception e) {
-            log.warn("First attempt practice question generation failed: {}. Retrying once.", e.getMessage());
+            log.warn("First attempt MCQ generation failed: {}. Retrying once.", e.getMessage());
         }
 
         String retryPrompt = basePrompt + "\n\nCRITICAL RETRY INSTRUCTION:\n" +
                 "Your previous response did not match the required schema or did not contain exactly " + questionCount + " questions.\n" +
                 "You MUST return strictly valid JSON matching the exact schema.\n" +
                 "The questions array MUST contain exactly " + questionCount + " items.\n" +
-                "Question numbers must be sequential from 1 to " + questionCount + ".\n" +
-                "Every item must have non-empty question and non-empty expectedAnswerTopics.\n" +
+                "Each question must include non-empty question, topic, optionA, optionB, optionC, optionD, explanation, and correctOption (strictly 'A', 'B', 'C', or 'D').\n" +
                 "Do NOT wrap in markdown backticks. Return raw JSON only.";
 
         try {
             PracticeQuestionsAIResponse retryResponse = executeGeminiQuestionsRequest(retryPrompt, credentials.getApiKey());
-            if (isValidQuestionsResponse(retryResponse, questionCount)) {
+            if (isValidMCQResponse(retryResponse, questionCount)) {
                 return retryResponse;
             }
         } catch (Exception e) {
-            log.error("Practice question generation retry failed: {}", e.getMessage());
+            log.error("MCQ generation retry failed: {}", e.getMessage());
         }
 
         return null;
     }
 
-    private String buildQuestionGenerationPrompt(
+    private String buildMCQPrompt(
             String topic,
+            List<String> requestedTopics,
             int questionCount,
-            String role,
-            String difficulty,
-            List<String> weaknesses,
-            List<String> priorQuestions) {
+            String difficulty) {
 
         StringBuilder sb = new StringBuilder();
-        sb.append("You are an expert technical interviewer creating a focused mini-practice session for a candidate.\n\n");
-        sb.append("Target Topic: ").append(topic).append("\n");
-        sb.append("Target Role: ").append(role != null ? role : "Software Engineer").append("\n");
-        sb.append("Difficulty: ").append(difficulty != null ? difficulty : "MEDIUM").append("\n");
+        sb.append("You are an expert technical assessment creator. Generate an MCQ practice test.\n\n");
+        sb.append("Target Topic(s): ").append(topic).append("\n");
+        sb.append("Difficulty: ").append(difficulty).append("\n");
         sb.append("Number of Questions Requested: ").append(questionCount).append("\n\n");
 
-        if (!weaknesses.isEmpty()) {
-            sb.append("Identified Weaknesses to address:\n");
-            for (String w : weaknesses.stream().limit(5).toList()) {
-                sb.append("- ").append(w).append("\n");
-            }
-            sb.append("\n");
+        sb.append("Requirements:\n");
+        sb.append("1. Generate EXACTLY ").append(questionCount).append(" high-quality multiple choice questions.\n");
+        if (requestedTopics != null && requestedTopics.size() > 1) {
+            sb.append("2. Distribute questions evenly across the selected topics: ").append(String.join(", ", requestedTopics)).append(".\n");
         }
+        sb.append("3. For each question, specify the specific 'topic' tested and 'difficulty' (EASY, MEDIUM, or HARD).\n");
+        sb.append("4. Provide 4 distinct, mutually exclusive options (optionA, optionB, optionC, optionD).\n");
+        sb.append("5. Set correctOption strictly to one letter: 'A', 'B', 'C', or 'D'.\n");
+        sb.append("6. Provide a concise, educational 'explanation' detailing why the correct option is right and the key technical concept.\n");
+        sb.append("7. Do NOT generate duplicate questions.\n");
+        sb.append("8. Return strictly valid JSON. No markdown backticks, no comments.\n\n");
 
-        if (!priorQuestions.isEmpty()) {
-            sb.append("Previously Asked Questions (DO NOT REPEAT THESE):\n");
-            for (String q : priorQuestions.stream().limit(5).toList()) {
-                sb.append("- ").append(q).append("\n");
-            }
-            sb.append("\n");
-        }
-
-        sb.append("Instructions:\n");
-        sb.append("1. Generate exactly ").append(questionCount).append(" targeted, highly relevant interview questions specifically on '").append(topic).append("'.\n");
-        sb.append("2. Progressively structure the questions: start with key foundational aspects and probe into trade-offs, scalability, edge cases, failure handling, or design choices.\n");
-        sb.append("3. For each question, provide 2 to 5 expected answer topics that a strong candidate must address.\n");
-        sb.append("4. Return strictly valid JSON matching the schema below. No markdown backticks, no comments.\n\n");
         sb.append("JSON Schema:\n");
         sb.append("{\n");
         sb.append("  \"topic\": \"").append(topic).append("\",\n");
         sb.append("  \"questions\": [\n");
         sb.append("    {\n");
         sb.append("      \"questionNumber\": 1,\n");
+        sb.append("      \"topic\": \"Specific Topic Name\",\n");
+        sb.append("      \"difficulty\": \"MEDIUM\",\n");
         sb.append("      \"question\": \"Question text here?\",\n");
-        sb.append("      \"expectedAnswerTopics\": [\"topic1\", \"topic2\"]\n");
+        sb.append("      \"optionA\": \"Option A text\",\n");
+        sb.append("      \"optionB\": \"Option B text\",\n");
+        sb.append("      \"optionC\": \"Option C text\",\n");
+        sb.append("      \"optionD\": \"Option D text\",\n");
+        sb.append("      \"correctOption\": \"A\",\n");
+        sb.append("      \"explanation\": \"Detailed explanation here.\"\n");
         sb.append("    }\n");
         sb.append("  ]\n");
         sb.append("}");
 
         return sb.toString();
+    }
+
+    private boolean isValidMCQResponse(PracticeQuestionsAIResponse resp, int expectedCount) {
+        if (resp == null || resp.getQuestions() == null || resp.getQuestions().size() != expectedCount) {
+            return false;
+        }
+        for (PracticeQuestionsAIResponse.GeneratedQuestionItem item : resp.getQuestions()) {
+            if (item.getQuestion() == null || item.getQuestion().trim().isEmpty()) return false;
+            if (item.getOptionA() == null || item.getOptionA().trim().isEmpty()) return false;
+            if (item.getOptionB() == null || item.getOptionB().trim().isEmpty()) return false;
+            if (item.getOptionC() == null || item.getOptionC().trim().isEmpty()) return false;
+            if (item.getOptionD() == null || item.getOptionD().trim().isEmpty()) return false;
+            if (item.getCorrectOption() == null) return false;
+            String corr = item.getCorrectOption().trim().toUpperCase();
+            if (!List.of("A", "B", "C", "D").contains(corr)) return false;
+        }
+        return true;
+    }
+
+    private String generateRevisionNotesWithAI(
+            String topic,
+            List<String> requestedTopics,
+            String difficulty,
+            ResolvedGeminiCredentials credentials) throws Exception {
+
+        String prompt = "You are an expert technical instructor creating clear, highly organized technical revision notes.\n\n" +
+                "Target Topic(s): " + topic + "\n" +
+                "Difficulty Level: " + difficulty + "\n\n" +
+                "Instructions:\n" +
+                "Create comprehensive, high-yield technical revision notes structured in clean GitHub Markdown.\n" +
+                "Organize into the following sections:\n" +
+                "# " + topic + " — Comprehensive Technical Revision Notes\n\n" +
+                "## 1. Topic Overview & Architecture\n" +
+                "Concise high-level summary, importance in modern software systems, and foundational mental models.\n\n" +
+                "## 2. Core Concepts & Definitions\n" +
+                "Key principles, terminology, design contracts, and definitions explained clearly.\n\n" +
+                "## 3. Important Rules, Formulas, Syntax & Complexities\n" +
+                "Essential rules, time/space complexities (Big-O tables if applicable), SQL/API schemas, or concurrency constraints.\n\n" +
+                "## 4. Key Code Patterns & Illustrations\n" +
+                "Idiomatic code examples with syntax-highlighted markdown code blocks.\n\n" +
+                "## 5. Common Pitfalls & Edge Cases\n" +
+                "Typical technical interview traps, memory leaks, scalability bottlenecks, and failure modes.\n\n" +
+                "## 6. Quick Revision Points (Cheat Sheet)\n" +
+                "High-impact bullet points for rapid 5-minute pre-interview review.\n\n" +
+                "Return the markdown content directly without wrapping in a JSON object.";
+
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel + ":generateContent?key=" + credentials.getApiKey();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
+
+        HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
+        Map<String, Object> response = restTemplate.postForObject(url, request, Map.class);
+
+        if (response == null) {
+            throw new Exception("Null response received from AI for revision notes");
+        }
+
+        List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
+        if (candidates == null || candidates.isEmpty()) {
+            throw new Exception("No candidates returned from AI for revision notes");
+        }
+
+        Map<String, Object> content = (Map<String, Object>) candidates.get(0).get("content");
+        List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
+        return (String) parts.get(0).get("text");
     }
 
     private PracticeQuestionsAIResponse executeGeminiQuestionsRequest(String prompt, String apiKey) throws Exception {
@@ -461,22 +800,6 @@ public class PracticeEngineService {
         return objectMapper.readValue(jsonStr, PracticeQuestionsAIResponse.class);
     }
 
-    private boolean isValidQuestionsResponse(PracticeQuestionsAIResponse resp, int expectedCount) {
-        if (resp == null || resp.getQuestions() == null || resp.getQuestions().size() != expectedCount) {
-            return false;
-        }
-        for (int i = 0; i < resp.getQuestions().size(); i++) {
-            PracticeQuestionsAIResponse.GeneratedQuestionItem item = resp.getQuestions().get(i);
-            if (item.getQuestion() == null || item.getQuestion().trim().isEmpty()) {
-                return false;
-            }
-            if (item.getExpectedAnswerTopics() == null || item.getExpectedAnswerTopics().isEmpty()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     private PracticeEvaluationAIResponse evaluatePracticeAnswerWithAI(PracticeQuestion question, ResolvedGeminiCredentials credentials) {
         String basePrompt = buildEvaluationPrompt(question);
 
@@ -485,26 +808,8 @@ public class PracticeEngineService {
             if (isValidEvaluationResponse(response)) {
                 return response;
             }
-            log.warn("First AI practice evaluation attempt produced invalid format for question {}. Retrying once.", question.getId());
         } catch (Exception e) {
-            log.warn("First AI practice evaluation attempt failed for question {}: {}. Retrying once.", question.getId(), e.getMessage());
-        }
-
-        String retryPrompt = basePrompt + "\n\nCRITICAL RETRY INSTRUCTION:\n" +
-                "Your previous response was malformed or missing required score fields.\n" +
-                "You MUST return strictly valid JSON matching the exact schema.\n" +
-                "Scores (technical_score, completeness_score, communication_score, relevance_score) MUST be integers from 0 to 100.\n" +
-                "strengths and weaknesses MUST be non-empty arrays.\n" +
-                "ideal_answer MUST be non-empty.\n" +
-                "Do NOT wrap in markdown. Return raw JSON only.";
-
-        try {
-            PracticeEvaluationAIResponse retryResponse = executeGeminiEvaluationRequest(retryPrompt, credentials.getApiKey());
-            if (isValidEvaluationResponse(retryResponse)) {
-                return retryResponse;
-            }
-        } catch (Exception e) {
-            log.error("AI practice evaluation retry failed for question {}: {}", question.getId(), e.getMessage());
+            log.warn("AI evaluation attempt failed: {}", e.getMessage());
         }
 
         return null;
@@ -512,38 +817,13 @@ public class PracticeEngineService {
 
     private String buildEvaluationPrompt(PracticeQuestion question) {
         PracticeSession session = question.getPracticeSession();
-        String expectedTopics = question.getExpectedAnswerTopics().isEmpty()
-                ? "General coverage"
-                : String.join(", ", question.getExpectedAnswerTopics());
+        String displayTopic = question.getTopic() != null ? question.getTopic() : session.getTopic();
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("You are an expert technical interviewer evaluating a candidate's answer during a targeted practice session.\n\n");
-        sb.append("Topic: ").append(session.getTopic()).append("\n");
-        sb.append("Question (Number ").append(question.getQuestionNumber()).append(" of ").append(session.getQuestionCount()).append("):\n");
-        sb.append(question.getQuestionText()).append("\n\n");
-        sb.append("Expected Answer Topics:\n").append(expectedTopics).append("\n\n");
-        sb.append("Candidate Submitted Answer:\n\"\"\"").append(question.getCandidateAnswer()).append("\"\"\"\n\n");
-        sb.append("Evaluation Instructions:\n");
-        sb.append("1. Technical Accuracy (0-100): Correctness of technical concepts, algorithms, design reasoning, and trade-offs.\n");
-        sb.append("2. Completeness (0-100): Extent to which the answer addresses the question and expected topics thoroughly.\n");
-        sb.append("3. Communication (0-100): Clarity, structure, and professional presentation.\n");
-        sb.append("4. Relevance (0-100): Whether the answer directly addresses the specific question asked.\n");
-        sb.append("5. Strengths: 1-4 specific positive points in the answer.\n");
-        sb.append("6. Weaknesses: 1-4 concrete gaps, missing concepts, or flaws in the answer.\n");
-        sb.append("7. Ideal Answer: A concise, high-quality reference answer with key points explained.\n");
-        sb.append("8. Return strictly valid JSON. No markdown backticks, no comments.\n\n");
-        sb.append("JSON Schema:\n");
-        sb.append("{\n");
-        sb.append("  \"technical_score\": 80,\n");
-        sb.append("  \"completeness_score\": 75,\n");
-        sb.append("  \"communication_score\": 85,\n");
-        sb.append("  \"relevance_score\": 90,\n");
-        sb.append("  \"strengths\": [\"string\"],\n");
-        sb.append("  \"weaknesses\": [\"string\"],\n");
-        sb.append("  \"ideal_answer\": \"string\"\n");
-        sb.append("}");
-
-        return sb.toString();
+        return "You are an expert technical interviewer evaluating a candidate's answer.\n\n" +
+                "Topic: " + displayTopic + "\n" +
+                "Question: " + question.getQuestionText() + "\n" +
+                "Candidate Answer:\n\"\"\"" + question.getCandidateAnswer() + "\"\"\"\n\n" +
+                "Return JSON with: technical_score (0-100), completeness_score (0-100), communication_score (0-100), relevance_score (0-100), strengths (list), weaknesses (list), ideal_answer (string).";
     }
 
     private PracticeEvaluationAIResponse executeGeminiEvaluationRequest(String prompt, String apiKey) throws Exception {
@@ -562,13 +842,9 @@ public class PracticeEngineService {
     }
 
     private PracticeEvaluationAIResponse parseEvaluationAiResponse(Map<String, Object> response) throws Exception {
-        if (response == null) {
-            throw new Exception("Null response received from AI");
-        }
+        if (response == null) throw new Exception("Null response received");
         List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
-        if (candidates == null || candidates.isEmpty()) {
-            throw new Exception("No candidates returned from AI");
-        }
+        if (candidates == null || candidates.isEmpty()) throw new Exception("No candidates returned");
 
         Map<String, Object> content = (Map<String, Object>) candidates.get(0).get("content");
         List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
@@ -579,28 +855,21 @@ public class PracticeEngineService {
     }
 
     private boolean isValidEvaluationResponse(PracticeEvaluationAIResponse resp) {
-        if (resp == null) {
-            return false;
-        }
-        if (resp.getTechnicalScore() == null || resp.getTechnicalScore() < 0 || resp.getTechnicalScore() > 100) {
-            return false;
-        }
-        if (resp.getCompletenessScore() == null || resp.getCompletenessScore() < 0 || resp.getCompletenessScore() > 100) {
-            return false;
-        }
-        if (resp.getCommunicationScore() == null || resp.getCommunicationScore() < 0 || resp.getCommunicationScore() > 100) {
-            return false;
-        }
-        if (resp.getRelevanceScore() == null || resp.getRelevanceScore() < 0 || resp.getRelevanceScore() > 100) {
-            return false;
-        }
-        if (resp.getStrengths() == null || resp.getWeaknesses() == null) {
-            return false;
-        }
-        if (resp.getIdealAnswer() == null || resp.getIdealAnswer().trim().isEmpty()) {
-            return false;
-        }
-        return true;
+        return resp != null && resp.getTechnicalScore() != null && resp.getCompletenessScore() != null;
+    }
+
+    public double calculateAnswerScore(AnswerEvaluation eval) {
+        int tech = eval.getTechnicalScore() != null ? eval.getTechnicalScore() : 0;
+        int comp = eval.getCompletenessScore() != null ? eval.getCompletenessScore() : 0;
+        int comm = eval.getCommunicationScore() != null ? eval.getCommunicationScore() : 0;
+        int rel = eval.getRelevanceScore() != null ? eval.getRelevanceScore() : 0;
+
+        double score = (TECHNICAL_WEIGHT * tech)
+                + (COMPLETENESS_WEIGHT * comp)
+                + (COMMUNICATION_WEIGHT * comm)
+                + (RELEVANCE_WEIGHT * rel);
+
+        return roundToOneDecimal(score);
     }
 
     private double calculateCompositeScore(PracticeQuestion q) {
@@ -617,17 +886,60 @@ public class PracticeEngineService {
         return roundToOneDecimal(score);
     }
 
-    private double roundToOneDecimal(double val) {
+    public double roundToOneDecimal(double val) {
         return Math.round(val * 10.0) / 10.0;
     }
 
-    private PracticeSessionResponse mapToSessionResponse(PracticeSession session) {
+    private String resolveTopicForTurn(InterviewTurn turn) {
+        if (turn.getExpectedAnswerTopics() != null && !turn.getExpectedAnswerTopics().isEmpty()) {
+            String firstExpected = turn.getExpectedAnswerTopics().get(0).trim();
+            if (!firstExpected.isEmpty()) {
+                return sanitizeTopicName(firstExpected);
+            }
+        }
+        if (turn.getQuestionText() != null) {
+            String q = turn.getQuestionText().toLowerCase();
+            if (q.contains("system design") || q.contains("scale") || q.contains("architecture")) return "System Design";
+            if (q.contains("database") || q.contains("sql") || q.contains("index")) return "DBMS";
+            if (q.contains("spring") || q.contains("boot")) return "Spring Boot";
+            if (q.contains("java") || q.contains("jvm")) return "Java";
+            if (q.contains("data structure") || q.contains("tree") || q.contains("graph")) return "DSA";
+            if (q.contains("os") || q.contains("thread") || q.contains("process")) return "Operating Systems";
+            if (q.contains("network") || q.contains("tcp") || q.contains("http")) return "Computer Networks";
+            if (q.contains("rest") || q.contains("api")) return "REST APIs";
+            if (q.contains("oop") || q.contains("polymorphism")) return "OOP";
+        }
+        return "Core Concepts";
+    }
+
+    private String sanitizeTopicName(String raw) {
+        if (raw == null || raw.isBlank()) return "Core Concepts";
+        String clean = raw.trim();
+        clean = clean.replaceAll("\\s*\\([^)]*\\)", "");
+        if (clean.toLowerCase().contains(" or ")) {
+            clean = clean.split("(?i)\\s+or\\s+")[0].trim();
+        }
+        if (clean.contains(":")) {
+            clean = clean.split(":")[0].trim();
+        }
+        if (clean.length() > 22) {
+            int spaceIdx = clean.indexOf(' ', 16);
+            if (spaceIdx > 0 && spaceIdx <= 24) {
+                clean = clean.substring(0, spaceIdx).trim();
+            } else {
+                clean = clean.substring(0, 20).trim();
+            }
+        }
+        return clean.isEmpty() ? "Core Concepts" : clean;
+    }
+
+    private PracticeSessionResponse mapToSessionResponse(PracticeSession session, boolean revealAnswers) {
         List<PracticeQuestion> questions = session.getQuestions() != null
                 ? session.getQuestions()
                 : practiceQuestionRepository.findAllByPracticeSessionIdOrderByQuestionNumberAsc(session.getId());
 
         List<PracticeQuestionDto> questionDtos = questions.stream()
-                .map(this::mapToQuestionDto)
+                .map(q -> mapToQuestionDto(q, revealAnswers))
                 .toList();
 
         PracticeQuestion currentQ = questions.stream()
@@ -635,32 +947,62 @@ public class PracticeEngineService {
                 .findFirst()
                 .orElse(null);
 
-        PracticeSummaryDto summary = session.getStatus() == PracticeSessionStatus.COMPLETED
+        PracticeSummaryDto summary = session.getStatus() == PracticeSessionStatus.COMPLETED && session.getMode() != PracticeMode.REVISION_NOTES
                 ? buildPracticeSummary(session, questions)
                 : null;
+
+        List<TopicPerformanceDto> topicBreakdown = session.getStatus() == PracticeSessionStatus.COMPLETED && session.getMode() != PracticeMode.REVISION_NOTES
+                ? buildTopicBreakdown(session, questions)
+                : new ArrayList<>();
 
         return PracticeSessionResponse.builder()
                 .id(session.getId())
                 .topic(session.getTopic())
+                .mode(session.getMode() != null ? session.getMode() : PracticeMode.MCQ_TEST)
+                .difficulty(session.getDifficulty() != null ? session.getDifficulty() : "MIXED")
                 .sourceInterviewId(session.getSourceInterviewSession() != null ? session.getSourceInterviewSession().getId() : null)
                 .questionCount(session.getQuestionCount())
                 .currentQuestionIndex(session.getCurrentQuestionIndex())
                 .status(session.getStatus())
                 .overallScore(session.getOverallScore())
-                .currentQuestion(currentQ != null ? mapToQuestionDto(currentQ) : null)
+                .correctCount(session.getCorrectCount())
+                .incorrectCount(session.getIncorrectCount())
+                .unansweredCount(session.getUnansweredCount())
+                .durationMinutes(session.getDurationMinutes())
+                .timeTakenSeconds(session.getTimeTakenSeconds())
+                .revisionNotes(session.getRevisionNotes())
+                .currentQuestion(currentQ != null ? mapToQuestionDto(currentQ, revealAnswers) : null)
                 .questions(questionDtos)
                 .summary(summary)
+                .topicBreakdown(topicBreakdown)
                 .createdAt(session.getCreatedAt())
                 .completedAt(session.getCompletedAt())
                 .build();
     }
 
-    private PracticeQuestionDto mapToQuestionDto(PracticeQuestion q) {
+    private PracticeQuestionDto mapToQuestionDto(PracticeQuestion q, boolean revealAnswers) {
         Double composite = q.getEvaluationStatus() == EvaluationStatus.COMPLETED ? calculateCompositeScore(q) : null;
+        String topic = q.getTopic();
+        if (topic == null || topic.trim().isEmpty()) {
+            if (q.getPracticeSession() != null) {
+                topic = q.getPracticeSession().getTopic();
+            }
+        }
+
         return PracticeQuestionDto.builder()
                 .id(q.getId())
                 .questionNumber(q.getQuestionNumber())
+                .topic(topic)
+                .difficulty(q.getDifficulty() != null ? q.getDifficulty() : "MEDIUM")
                 .questionText(q.getQuestionText())
+                .optionA(q.getOptionA())
+                .optionB(q.getOptionB())
+                .optionC(q.getOptionC())
+                .optionD(q.getOptionD())
+                .selectedOption(q.getSelectedOption())
+                .correctOption(revealAnswers ? q.getCorrectOption() : null)
+                .isCorrect(revealAnswers ? q.getIsCorrect() : null)
+                .explanation(revealAnswers ? q.getExplanation() : null)
                 .expectedAnswerTopics(new ArrayList<>(q.getExpectedAnswerTopics()))
                 .candidateAnswer(q.getCandidateAnswer())
                 .evaluationStatus(q.getEvaluationStatus())
@@ -675,22 +1017,53 @@ public class PracticeEngineService {
                 .build();
     }
 
+    private List<TopicPerformanceDto> buildTopicBreakdown(PracticeSession session, List<PracticeQuestion> questions) {
+        Map<String, List<PracticeQuestion>> byTopic = new LinkedHashMap<>();
+        for (PracticeQuestion q : questions) {
+            String t = q.getTopic() != null && !q.getTopic().trim().isEmpty() ? q.getTopic().trim() : session.getTopic();
+            byTopic.computeIfAbsent(t, k -> new ArrayList<>()).add(q);
+        }
+
+        List<TopicPerformanceDto> list = new ArrayList<>();
+        for (Map.Entry<String, List<PracticeQuestion>> entry : byTopic.entrySet()) {
+            List<PracticeQuestion> qs = entry.getValue();
+            int total = qs.size();
+            long correct = qs.stream().filter(q -> Boolean.TRUE.equals(q.getIsCorrect())).count();
+            double accPct = total > 0 ? roundToOneDecimal((correct * 100.0) / total) : 0.0;
+            double scoreOutOfTen = roundToOneDecimal(accPct / 10.0);
+
+            String level;
+            if (accPct >= 70.0) {
+                level = "STRONG";
+            } else if (accPct >= 50.0) {
+                level = "NEEDS_IMPROVEMENT";
+            } else {
+                level = "HIGH_PRIORITY";
+            }
+
+            list.add(TopicPerformanceDto.builder()
+                    .topic(entry.getKey())
+                    .score(scoreOutOfTen)
+                    .questionCount(total)
+                    .performanceLevel(level)
+                    .build());
+        }
+        return list;
+    }
+
     private PracticeSummaryDto buildPracticeSummary(PracticeSession session, List<PracticeQuestion> questions) {
         List<PracticeQuestion> completed = questions.stream()
                 .filter(q -> q.getEvaluationStatus() == EvaluationStatus.COMPLETED)
                 .toList();
 
-        Double avgScore = null;
+        Double avgScore = session.getOverallScore();
         ScoreBreakdownDto scoreBreakdown = null;
 
         if (!completed.isEmpty()) {
-            double sum = completed.stream().mapToDouble(this::calculateCompositeScore).sum();
-            avgScore = roundToOneDecimal(sum / completed.size());
-
-            double avgTech = completed.stream().mapToInt(PracticeQuestion::getTechnicalScore).average().orElse(0.0);
-            double avgComp = completed.stream().mapToInt(PracticeQuestion::getCompletenessScore).average().orElse(0.0);
-            double avgComm = completed.stream().mapToInt(PracticeQuestion::getCommunicationScore).average().orElse(0.0);
-            double avgRel = completed.stream().mapToInt(PracticeQuestion::getRelevanceScore).average().orElse(0.0);
+            double avgTech = completed.stream().mapToInt(q -> q.getTechnicalScore() != null ? q.getTechnicalScore() : 0).average().orElse(0.0);
+            double avgComp = completed.stream().mapToInt(q -> q.getCompletenessScore() != null ? q.getCompletenessScore() : 0).average().orElse(0.0);
+            double avgComm = completed.stream().mapToInt(q -> q.getCommunicationScore() != null ? q.getCommunicationScore() : 0).average().orElse(0.0);
+            double avgRel = completed.stream().mapToInt(q -> q.getRelevanceScore() != null ? q.getRelevanceScore() : 0).average().orElse(0.0);
 
             scoreBreakdown = ScoreBreakdownDto.builder()
                     .technicalAccuracy(roundToOneDecimal(avgTech))
@@ -704,12 +1077,8 @@ public class PracticeEngineService {
         Set<String> uniqueWeaknesses = new LinkedHashSet<>();
 
         for (PracticeQuestion q : completed) {
-            if (q.getStrengths() != null) {
-                uniqueStrengths.addAll(q.getStrengths());
-            }
-            if (q.getWeaknesses() != null) {
-                uniqueWeaknesses.addAll(q.getWeaknesses());
-            }
+            if (q.getStrengths() != null) uniqueStrengths.addAll(q.getStrengths());
+            if (q.getWeaknesses() != null) uniqueWeaknesses.addAll(q.getWeaknesses());
         }
 
         List<ImprovementRecommendationDto> recs = new ArrayList<>();
@@ -739,7 +1108,8 @@ public class PracticeEngineService {
                 .strengths(new ArrayList<>(uniqueStrengths))
                 .weaknesses(new ArrayList<>(uniqueWeaknesses))
                 .improvementRecommendations(recs)
-                .questionFeedback(questions.stream().map(this::mapToQuestionDto).toList())
+                .questionFeedback(questions.stream().map(q -> mapToQuestionDto(q, true)).toList())
+                .topicBreakdown(buildTopicBreakdown(session, questions))
                 .build();
     }
 }

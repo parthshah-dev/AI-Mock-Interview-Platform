@@ -31,8 +31,38 @@ public class PracticeQuestion {
     @Column(name = "question_number", nullable = false)
     private Integer questionNumber;
 
+    @Column(name = "topic")
+    private String topic;
+
+    @Column(name = "difficulty")
+    private String difficulty;
+
     @Column(columnDefinition = "TEXT", nullable = false)
     private String questionText;
+
+    @Column(name = "option_a", columnDefinition = "TEXT")
+    private String optionA;
+
+    @Column(name = "option_b", columnDefinition = "TEXT")
+    private String optionB;
+
+    @Column(name = "option_c", columnDefinition = "TEXT")
+    private String optionC;
+
+    @Column(name = "option_d", columnDefinition = "TEXT")
+    private String optionD;
+
+    @Column(name = "correct_option")
+    private String correctOption;
+
+    @Column(name = "selected_option")
+    private String selectedOption;
+
+    @Column(name = "is_correct")
+    private Boolean isCorrect;
+
+    @Column(columnDefinition = "TEXT")
+    private String explanation;
 
     @ElementCollection
     @CollectionTable(name = "practice_question_expected_topics", joinColumns = @JoinColumn(name = "practice_question_id"))

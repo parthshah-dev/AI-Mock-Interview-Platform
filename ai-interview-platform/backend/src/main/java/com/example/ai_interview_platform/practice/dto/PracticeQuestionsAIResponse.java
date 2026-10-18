@@ -23,8 +23,32 @@ public class PracticeQuestionsAIResponse {
         @JsonProperty("questionNumber")
         private Integer questionNumber;
 
+        @JsonProperty("topic")
+        private String topic;
+
+        @JsonProperty("difficulty")
+        private String difficulty;
+
         @JsonProperty("question")
         private String question;
+
+        @JsonProperty("optionA")
+        private String optionA;
+
+        @JsonProperty("optionB")
+        private String optionB;
+
+        @JsonProperty("optionC")
+        private String optionC;
+
+        @JsonProperty("optionD")
+        private String optionD;
+
+        @JsonProperty("correctOption")
+        private String correctOption;
+
+        @JsonProperty("explanation")
+        private String explanation;
 
         @JsonProperty("expectedAnswerTopics")
         private List<String> expectedAnswerTopics;

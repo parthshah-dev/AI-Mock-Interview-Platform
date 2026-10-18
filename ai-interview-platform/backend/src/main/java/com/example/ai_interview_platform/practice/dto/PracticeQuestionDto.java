@@ -13,7 +13,17 @@ import java.util.List;
 public class PracticeQuestionDto {
     private Long id;
     private Integer questionNumber;
+    private String topic;
+    private String difficulty;
     private String questionText;
+    private String optionA;
+    private String optionB;
+    private String optionC;
+    private String optionD;
+    private String selectedOption;
+    private String correctOption;
+    private Boolean isCorrect;
+    private String explanation;
     private List<String> expectedAnswerTopics;
     private String candidateAnswer;
     private EvaluationStatus evaluationStatus;
