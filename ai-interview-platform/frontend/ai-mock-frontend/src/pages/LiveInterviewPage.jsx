@@ -215,14 +215,17 @@ export default function LiveInterviewPage({ interviewId, initialSession = null, 
       currentPath="/interviews/new"
       onNavigate={onNavigate}
       user={user}
+      hideTopbar={isCompleted}
     >
       <div className="space-y-5 pb-12">
-        <LiveInterviewHeader
-          elapsedSeconds={elapsedSeconds}
-          onEndInterview={handleEndInterview}
-          isEnding={isEnding}
-          isCompleted={isCompleted || isAbandoned}
-        />
+        {!isCompleted && (
+          <LiveInterviewHeader
+            elapsedSeconds={elapsedSeconds}
+            onEndInterview={handleEndInterview}
+            isEnding={isEnding}
+            isCompleted={isCompleted || isAbandoned}
+          />
+        )}
 
         {error && (
           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-center justify-between animate-in fade-in duration-150">
@@ -254,6 +257,8 @@ export default function LiveInterviewPage({ interviewId, initialSession = null, 
             session={session}
             elapsedSeconds={elapsedSeconds}
             onNavigate={onNavigate}
+            user={user}
+            onRefreshStatus={loadSession}
           />
         ) : isAbandoned ? (
           <div className="bg-white rounded-3xl p-10 border border-slate-200/90 shadow-xs text-center max-w-lg mx-auto space-y-4">

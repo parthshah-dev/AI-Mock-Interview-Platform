@@ -28,9 +28,11 @@ public class InterviewReportResponse {
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
     private Integer totalQuestions;
+    private Integer answeredQuestions;
     private Integer evaluatedQuestions;
     private Integer pendingEvaluations;
     private Integer failedEvaluations;
+    private Long durationSeconds;
     private Double overallScore;
     private ScoreBreakdownDto scoreBreakdown;
     @Builder.Default
@@ -42,4 +44,7 @@ public class InterviewReportResponse {
     @Builder.Default
     private List<ImprovementRecommendationDto> improvementRecommendations = new ArrayList<>();
     private Boolean evaluationCompleted;
+    private String summary;
+    @Builder.Default
+    private List<QuestionFeedbackDto> questions = new ArrayList<>();
 }

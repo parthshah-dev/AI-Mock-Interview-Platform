@@ -2,6 +2,7 @@ package com.example.ai_interview_platform.analytics.service;
 
 import com.example.ai_interview_platform.analytics.dto.*;
 import com.example.ai_interview_platform.exception.ResourceNotFoundException;
+import com.example.ai_interview_platform.interview.dto.EvaluationScoresDto;
 import com.example.ai_interview_platform.interview.entity.AnswerEvaluation;
 import com.example.ai_interview_platform.interview.entity.InterviewRubric;
 import com.example.ai_interview_platform.interview.entity.InterviewSession;
@@ -18,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -91,6 +93,66 @@ public class InterviewAnalyticsService {
 
         List<ImprovementRecommendationDto> recommendations = buildRecommendations(topicPerformance);
 
+        Map<Long, AnswerEvaluation> evalByTurnId = evaluations.stream()
+                .filter(e -> e.getInterviewTurn() != null)
+                .collect(Collectors.toMap(e -> e.getInterviewTurn().getId(), e -> e, (e1, e2) -> e1));
+
+        List<QuestionFeedbackDto> questionFeedbackList = new ArrayList<>();
+        for (InterviewTurn turn : turns) {
+            AnswerEvaluation eval = evalByTurnId.get(turn.getId());
+            EvaluationStatus status = eval != null ? eval.getStatus() : EvaluationStatus.PENDING;
+            Double answerScore = (eval != null && eval.getStatus() == EvaluationStatus.COMPLETED)
+                    ? roundToOneDecimal(calculateAnswerScore(eval))
+                    : null;
+
+            EvaluationScoresDto scores = null;
+            List<String> turnStrengths = List.of();
+            List<String> turnWeaknesses = List.of();
+            String idealAnswer = null;
+
+            if (eval != null && eval.getStatus() == EvaluationStatus.COMPLETED) {
+                scores = EvaluationScoresDto.builder()
+                        .technicalAccuracy(eval.getTechnicalScore())
+                        .completeness(eval.getCompletenessScore())
+                        .communication(eval.getCommunicationScore())
+                        .relevance(eval.getRelevanceScore())
+                        .build();
+                turnStrengths = eval.getStrengths() != null ? new ArrayList<>(eval.getStrengths()) : List.of();
+                turnWeaknesses = eval.getWeaknesses() != null ? new ArrayList<>(eval.getWeaknesses()) : List.of();
+                idealAnswer = eval.getIdealAnswer();
+            }
+
+            String feedback = buildTurnFeedback(turnStrengths, turnWeaknesses);
+
+            questionFeedbackList.add(QuestionFeedbackDto.builder()
+                    .turnNumber(turn.getTurnNumber())
+                    .question(turn.getQuestionText())
+                    .answer(turn.getAnswerText())
+                    .status(status)
+                    .score(answerScore)
+                    .scores(scores)
+                    .strengths(turnStrengths)
+                    .weaknesses(turnWeaknesses)
+                    .idealAnswer(idealAnswer)
+                    .feedback(feedback)
+                    .topic(resolveTopicForTurn(turn, rubric))
+                    .createdAt(turn.getCreatedAt())
+                    .build());
+        }
+
+        Long durationSeconds = null;
+        LocalDateTime start = session.getStartedAt() != null ? session.getStartedAt() : session.getCreatedAt();
+        LocalDateTime end = session.getCompletedAt();
+        if (start != null && end != null) {
+            durationSeconds = java.time.Duration.between(start, end).getSeconds();
+        }
+
+        int answeredCount = (int) turns.stream()
+                .filter(t -> t.getAnswerText() != null && !t.getAnswerText().isBlank())
+                .count();
+
+        String summary = generateOverallSummary(overallScore, strengths, weaknesses, session.getRole());
+
         boolean evaluationCompleted = totalQuestions > 0 && evaluatedCount >= totalQuestions && pendingCount == 0;
 
         return InterviewReportResponse.builder()
@@ -102,9 +164,11 @@ public class InterviewAnalyticsService {
                 .projectName(session.getResumeProject() != null ? session.getResumeProject().getName() : null)
                 .projectDescription(session.getResumeProject() != null ? session.getResumeProject().getDescription() : null)
                 .status(session.getStatus())
-                .startedAt(session.getStartedAt() != null ? session.getStartedAt() : session.getCreatedAt())
+                .startedAt(start)
                 .completedAt(session.getCompletedAt())
+                .durationSeconds(durationSeconds)
                 .totalQuestions(totalQuestions)
+                .answeredQuestions(answeredCount)
                 .evaluatedQuestions(evaluatedCount)
                 .pendingEvaluations(pendingCount)
                 .failedEvaluations(failedCount)
@@ -115,7 +179,42 @@ public class InterviewAnalyticsService {
                 .weaknesses(weaknesses)
                 .improvementRecommendations(recommendations)
                 .evaluationCompleted(evaluationCompleted)
+                .summary(summary)
+                .questions(questionFeedbackList)
                 .build();
+    }
+
+    private String generateOverallSummary(Double overallScore, List<String> strengths, List<String> weaknesses, String role) {
+        String roleText = role != null && !role.isBlank() ? role : "software engineering";
+        if (overallScore == null) {
+            return "Your interview is complete. Answer evaluations are currently processing, and your comprehensive performance breakdown will update automatically once completed.";
+        }
+        if (overallScore >= 80.0) {
+            String strengthHighlight = !strengths.isEmpty() ? strengths.get(0) : "strong problem-solving skills and technical depth";
+            String weakHighlight = !weaknesses.isEmpty() ? weaknesses.get(0) : "advanced system architecture and scalability";
+            return "You demonstrated excellent technical competency, clear communication, and solid knowledge in " + strengthHighlight + ". With continued attention to " + weakHighlight + ", you are in a prime position to succeed.";
+        } else if (overallScore >= 65.0) {
+            String strengthHighlight = !strengths.isEmpty() ? strengths.get(0) : "good conceptual understanding";
+            String weakHighlight = !weaknesses.isEmpty() ? weaknesses.get(0) : "edge case coverage and implementation depth";
+            return "You demonstrated good problem-solving skills, structured reasoning, and practical familiarity with " + roleText + " concepts. With a bit more focus on " + weakHighlight + ", you can perform even better.";
+        } else if (overallScore >= 50.0) {
+            String weakHighlight = !weaknesses.isEmpty() ? weaknesses.get(0) : "core technical trade-offs";
+            return "You showed a solid foundation and willingness to engage with challenging questions. Deepening your preparation in " + weakHighlight + " and structured communication will notably elevate your results.";
+        } else {
+            return "You completed the session and established a clear learning baseline. Focused practice on core technical principles, structured answer formatting, and targeted exercises will significantly boost your interview confidence.";
+        }
+    }
+
+    private String buildTurnFeedback(List<String> strengths, List<String> weaknesses) {
+        StringBuilder sb = new StringBuilder();
+        if (!strengths.isEmpty()) {
+            sb.append("Strengths: ").append(String.join(". ", strengths)).append(".");
+        }
+        if (!weaknesses.isEmpty()) {
+            if (sb.length() > 0) sb.append(" ");
+            sb.append("Areas for improvement: ").append(String.join(". ", weaknesses)).append(".");
+        }
+        return sb.toString();
     }
 
     @Transactional(readOnly = true)
@@ -366,11 +465,35 @@ public class InterviewAnalyticsService {
         if (turn.getExpectedAnswerTopics() != null && !turn.getExpectedAnswerTopics().isEmpty()) {
             String firstExpected = turn.getExpectedAnswerTopics().get(0).trim();
             if (!firstExpected.isEmpty()) {
-                return firstExpected;
+                return sanitizeTopicName(firstExpected);
             }
         }
 
         return "General";
+    }
+
+    private String sanitizeTopicName(String raw) {
+        if (raw == null || raw.isBlank()) return "General";
+        String clean = raw.trim();
+        clean = clean.replaceAll("\\s*\\([^)]*\\)", "");
+        if (clean.toLowerCase().contains(" or ")) {
+            clean = clean.split("(?i)\\s+or\\s+")[0].trim();
+        }
+        if (clean.contains(":")) {
+            clean = clean.split(":")[0].trim();
+        }
+        if (clean.toLowerCase().contains("usernamepasswordauthenticationfilter")) {
+            return "Auth Filters";
+        }
+        if (clean.length() > 22) {
+            int spaceIdx = clean.indexOf(' ', 16);
+            if (spaceIdx > 0 && spaceIdx <= 24) {
+                clean = clean.substring(0, spaceIdx).trim();
+            } else {
+                clean = clean.substring(0, 20).trim();
+            }
+        }
+        return clean.isEmpty() ? "General" : clean;
     }
 
     private String classifyPerformance(double score) {
