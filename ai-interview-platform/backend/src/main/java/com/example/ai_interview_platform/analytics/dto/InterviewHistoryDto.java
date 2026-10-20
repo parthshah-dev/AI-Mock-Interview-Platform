@@ -25,4 +25,7 @@ public class InterviewHistoryDto {
     private Double overallScore;
     private Integer evaluatedQuestions;
     private Integer totalQuestions;
+    private Long durationSeconds;
+    private String evaluationStatus;
+    private Boolean hasPendingEvaluation;
 }

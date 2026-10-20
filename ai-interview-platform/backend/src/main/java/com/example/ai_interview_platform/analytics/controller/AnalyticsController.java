@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -20,9 +21,10 @@ public class AnalyticsController {
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserAnalyticsResponse>> getUserAnalytics(
-            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @RequestParam(value = "range", required = false, defaultValue = "all") String range) {
 
-        UserAnalyticsResponse response = analyticsService.getUserAnalytics(userPrincipal.getId());
+        UserAnalyticsResponse response = analyticsService.getUserAnalytics(userPrincipal.getId(), range);
         return ResponseEntity.ok(ApiResponse.success("User analytics retrieved successfully", response));
     }
 }

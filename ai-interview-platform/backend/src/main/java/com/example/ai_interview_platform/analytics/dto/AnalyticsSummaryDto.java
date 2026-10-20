@@ -19,4 +19,6 @@ public class AnalyticsSummaryDto {
     private Double averageScore;
     private Double bestScore;
     private Double latestScore;
+    private Integer pendingEvaluations;
+    private Integer pendingInterviews;
 }

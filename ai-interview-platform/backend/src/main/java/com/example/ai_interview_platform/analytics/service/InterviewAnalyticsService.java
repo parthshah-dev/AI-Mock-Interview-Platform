@@ -224,7 +224,23 @@ public class InterviewAnalyticsService {
 
     @Transactional(readOnly = true)
     public UserAnalyticsResponse getUserAnalytics(Long userId) {
-        List<InterviewSession> sessions = sessionRepository.findAllByUserIdOrderByCreatedAtAsc(userId);
+        return getUserAnalytics(userId, "all");
+    }
+
+    @Transactional(readOnly = true)
+    public UserAnalyticsResponse getUserAnalytics(Long userId, String range) {
+        LocalDateTime cutoffDate = resolveCutoffDate(range);
+        List<InterviewSession> allUserSessions = sessionRepository.findAllByUserIdOrderByCreatedAtAsc(userId);
+
+        List<InterviewSession> sessions = allUserSessions;
+        if (cutoffDate != null) {
+            sessions = allUserSessions.stream()
+                    .filter(s -> {
+                        LocalDateTime date = s.getStartedAt() != null ? s.getStartedAt() : s.getCreatedAt();
+                        return date != null && !date.isBefore(cutoffDate);
+                    })
+                    .toList();
+        }
 
         if (sessions.isEmpty()) {
             return UserAnalyticsResponse.builder()
@@ -238,6 +254,8 @@ public class InterviewAnalyticsService {
                             .averageScore(null)
                             .bestScore(null)
                             .latestScore(null)
+                            .pendingEvaluations(0)
+                            .pendingInterviews(0)
                             .build())
                     .scoreBreakdown(null)
                     .performanceTrend(List.of())
@@ -246,6 +264,7 @@ public class InterviewAnalyticsService {
                     .recurringWeaknesses(List.of())
                     .improvementRecommendations(List.of())
                     .interviewHistory(List.of())
+                    .keyInsights(List.of())
                     .build();
         }
 
@@ -254,7 +273,11 @@ public class InterviewAnalyticsService {
         int inProgressInterviews = (int) sessions.stream().filter(s -> s.getStatus() == SessionStatus.IN_PROGRESS).count();
         int abandonedInterviews = (int) sessions.stream().filter(s -> s.getStatus() == SessionStatus.ABANDONED).count();
 
-        List<AnswerEvaluation> allEvaluations = evaluationRepository.findAllByUserIdWithTurn(userId);
+        Set<Long> allowedSessionIds = sessions.stream().map(InterviewSession::getId).collect(Collectors.toSet());
+        List<AnswerEvaluation> allEvaluations = evaluationRepository.findAllByUserIdWithTurn(userId).stream()
+                .filter(e -> e.getInterviewTurn() != null && e.getInterviewTurn().getSession() != null && allowedSessionIds.contains(e.getInterviewTurn().getSession().getId()))
+                .toList();
+
         List<AnswerEvaluation> allCompleted = allEvaluations.stream()
                 .filter(e -> e.getStatus() == EvaluationStatus.COMPLETED)
                 .toList();
@@ -264,40 +287,85 @@ public class InterviewAnalyticsService {
                 .sum();
         int evaluatedQuestions = allCompleted.size();
 
-        Map<Long, List<AnswerEvaluation>> evalsBySessionId = allCompleted.stream()
+        int pendingEvaluations = (int) allEvaluations.stream()
+                .filter(e -> e.getStatus() == EvaluationStatus.PENDING || e.getStatus() == EvaluationStatus.PROCESSING)
+                .count();
+
+        Map<Long, List<AnswerEvaluation>> allEvalsBySessionId = allEvaluations.stream()
                 .collect(Collectors.groupingBy(e -> e.getInterviewTurn().getSession().getId()));
+
+        Map<Long, List<AnswerEvaluation>> completedEvalsBySessionId = allCompleted.stream()
+                .collect(Collectors.groupingBy(e -> e.getInterviewTurn().getSession().getId()));
+
+        int pendingInterviews = 0;
+        for (InterviewSession session : sessions) {
+            List<AnswerEvaluation> sAllEvals = allEvalsBySessionId.getOrDefault(session.getId(), List.of());
+            boolean hasPending = sAllEvals.stream().anyMatch(e -> e.getStatus() == EvaluationStatus.PENDING || e.getStatus() == EvaluationStatus.PROCESSING);
+            if (hasPending || (session.getStatus() == SessionStatus.COMPLETED && sAllEvals.isEmpty() && (session.getQuestionCount() == null || session.getQuestionCount() > 0))) {
+                pendingInterviews++;
+            }
+        }
 
         List<Double> validSessionScores = new ArrayList<>();
         List<PerformanceTrendDto> performanceTrend = new ArrayList<>();
         List<InterviewHistoryDto> interviewHistory = new ArrayList<>();
 
         for (InterviewSession session : sessions) {
-            List<AnswerEvaluation> sessionEvals = evalsBySessionId.getOrDefault(session.getId(), List.of());
+            List<AnswerEvaluation> sCompletedEvals = completedEvalsBySessionId.getOrDefault(session.getId(), List.of());
+            List<AnswerEvaluation> sAllEvals = allEvalsBySessionId.getOrDefault(session.getId(), List.of());
+
+            boolean hasPending = sAllEvals.stream().anyMatch(e -> e.getStatus() == EvaluationStatus.PENDING || e.getStatus() == EvaluationStatus.PROCESSING);
+            boolean hasFailed = sAllEvals.stream().anyMatch(e -> e.getStatus() == EvaluationStatus.FAILED);
+
             Double sessionScore = null;
 
-            if (!sessionEvals.isEmpty()) {
-                double avgTech = sessionEvals.stream().mapToInt(e -> e.getTechnicalScore() != null ? e.getTechnicalScore() : 0).average().orElse(0.0);
-                double avgComp = sessionEvals.stream().mapToInt(e -> e.getCompletenessScore() != null ? e.getCompletenessScore() : 0).average().orElse(0.0);
-                double avgComm = sessionEvals.stream().mapToInt(e -> e.getCommunicationScore() != null ? e.getCommunicationScore() : 0).average().orElse(0.0);
-                double avgRel = sessionEvals.stream().mapToInt(e -> e.getRelevanceScore() != null ? e.getRelevanceScore() : 0).average().orElse(0.0);
+            if (!sCompletedEvals.isEmpty()) {
+                double avgTech = sCompletedEvals.stream().mapToInt(e -> e.getTechnicalScore() != null ? e.getTechnicalScore() : 0).average().orElse(0.0);
+                double avgComp = sCompletedEvals.stream().mapToInt(e -> e.getCompletenessScore() != null ? e.getCompletenessScore() : 0).average().orElse(0.0);
+                double avgComm = sCompletedEvals.stream().mapToInt(e -> e.getCommunicationScore() != null ? e.getCommunicationScore() : 0).average().orElse(0.0);
+                double avgRel = sCompletedEvals.stream().mapToInt(e -> e.getRelevanceScore() != null ? e.getRelevanceScore() : 0).average().orElse(0.0);
 
                 double weightedScore = (TECHNICAL_WEIGHT * avgTech)
                         + (COMPLETENESS_WEIGHT * avgComp)
                         + (COMMUNICATION_WEIGHT * avgComm)
                         + (RELEVANCE_WEIGHT * avgRel);
                 sessionScore = roundToOneDecimal(weightedScore);
-                validSessionScores.add(sessionScore);
 
-                String dateStr = session.getStartedAt() != null
-                        ? session.getStartedAt().toLocalDate().toString()
-                        : (session.getCreatedAt() != null ? session.getCreatedAt().toLocalDate().toString() : "N/A");
+                if (session.getStatus() == SessionStatus.COMPLETED) {
+                    validSessionScores.add(sessionScore);
 
-                performanceTrend.add(PerformanceTrendDto.builder()
-                        .interviewId(session.getId())
-                        .date(dateStr)
-                        .role(session.getRole())
-                        .score(sessionScore)
-                        .build());
+                    String dateStr = session.getStartedAt() != null
+                            ? session.getStartedAt().toLocalDate().toString()
+                            : (session.getCreatedAt() != null ? session.getCreatedAt().toLocalDate().toString() : "N/A");
+
+                    performanceTrend.add(PerformanceTrendDto.builder()
+                            .interviewId(session.getId())
+                            .date(dateStr)
+                            .role(session.getRole())
+                            .score(sessionScore)
+                            .build());
+                }
+            }
+
+            String evalStatusStr;
+            if (hasPending) {
+                evalStatusStr = "PENDING";
+            } else if (hasFailed) {
+                evalStatusStr = "FAILED";
+            } else if (!sCompletedEvals.isEmpty()) {
+                evalStatusStr = "COMPLETED";
+            } else if (session.getStatus() == SessionStatus.COMPLETED) {
+                evalStatusStr = "PENDING";
+                hasPending = true;
+            } else {
+                evalStatusStr = null;
+            }
+
+            Long durationSeconds = null;
+            LocalDateTime start = session.getStartedAt() != null ? session.getStartedAt() : session.getCreatedAt();
+            LocalDateTime end = session.getCompletedAt();
+            if (start != null && end != null) {
+                durationSeconds = java.time.Duration.between(start, end).getSeconds();
             }
 
             int sessionTotalQuestions = session.getQuestionCount() != null
@@ -313,8 +381,11 @@ public class InterviewAnalyticsService {
                     .difficulty(session.getDifficulty())
                     .status(session.getStatus())
                     .overallScore(sessionScore)
-                    .evaluatedQuestions(sessionEvals.size())
+                    .evaluatedQuestions(sCompletedEvals.size())
                     .totalQuestions(sessionTotalQuestions)
+                    .durationSeconds(durationSeconds)
+                    .evaluationStatus(evalStatusStr)
+                    .hasPendingEvaluation(hasPending)
                     .build());
         }
 
@@ -338,6 +409,8 @@ public class InterviewAnalyticsService {
                 .averageScore(avgScore)
                 .bestScore(bestScore)
                 .latestScore(latestScore)
+                .pendingEvaluations(pendingEvaluations)
+                .pendingInterviews(pendingInterviews)
                 .build();
 
         ScoreBreakdownDto scoreBreakdown = null;
@@ -370,6 +443,45 @@ public class InterviewAnalyticsService {
         List<InterviewHistoryDto> sortedHistory = new ArrayList<>(interviewHistory);
         Collections.reverse(sortedHistory);
 
+        List<String> keyInsights = new ArrayList<>();
+        if (avgScore != null) {
+            double score10 = roundToOneDecimal(avgScore / 10.0);
+            keyInsights.add("Your average interview score is " + score10 + "/10");
+        }
+        if (!topicPerformance.isEmpty()) {
+            TopicPerformanceDto topTopic = topicPerformance.get(0);
+            double topScore10 = roundToOneDecimal(topTopic.getScore() / 10.0);
+            keyInsights.add(topTopic.getTopic() + " is your strongest area (" + topScore10 + "/10)");
+        }
+        if (!recommendations.isEmpty()) {
+            if (recommendations.size() >= 2) {
+                keyInsights.add("Focus more on " + recommendations.get(0).getTopic() + " and " + recommendations.get(1).getTopic());
+            } else {
+                keyInsights.add("Focus more on " + recommendations.get(0).getTopic());
+            }
+        }
+        if (performanceTrend.size() >= 2) {
+            double firstScore = performanceTrend.get(0).getScore();
+            double lastScore = performanceTrend.get(performanceTrend.size() - 1).getScore();
+            if (firstScore > 0) {
+                int pctChange = (int) Math.round(((lastScore - firstScore) / firstScore) * 100.0);
+                if (pctChange > 0) {
+                    keyInsights.add("Your performance has improved by " + pctChange + "% over this period");
+                } else if (pctChange < 0) {
+                    keyInsights.add("Performance changed by " + pctChange + "% — review recent feedback to maintain target scores");
+                } else {
+                    keyInsights.add("Performance is consistent across recent interviews");
+                }
+            }
+        }
+        if (pendingInterviews > 0) {
+            keyInsights.add(pendingInterviews + " interview" + (pendingInterviews > 1 ? "s have" : " has") + " evaluations currently in progress");
+        }
+        if (completedInterviews < 3) {
+            int remaining = 3 - completedInterviews;
+            keyInsights.add("Complete " + remaining + " more interview" + (remaining > 1 ? "s" : "") + " to get deeper insights");
+        }
+
         return UserAnalyticsResponse.builder()
                 .summary(summary)
                 .scoreBreakdown(scoreBreakdown)
@@ -379,7 +491,25 @@ public class InterviewAnalyticsService {
                 .recurringWeaknesses(recurringWeaknesses)
                 .improvementRecommendations(recommendations)
                 .interviewHistory(sortedHistory)
+                .keyInsights(keyInsights)
                 .build();
+    }
+
+    private LocalDateTime resolveCutoffDate(String range) {
+        if (range == null || range.isBlank() || range.equalsIgnoreCase("all") || range.equalsIgnoreCase("ALL_TIME")) {
+            return null;
+        }
+        String normalized = range.trim().toLowerCase();
+        if (normalized.equals("30d") || normalized.equals("1m") || normalized.equals("last_30_days")) {
+            return LocalDateTime.now().minusDays(30);
+        } else if (normalized.equals("90d") || normalized.equals("3m") || normalized.equals("last_3_months")) {
+            return LocalDateTime.now().minusMonths(3);
+        } else if (normalized.equals("180d") || normalized.equals("6m") || normalized.equals("last_6_months")) {
+            return LocalDateTime.now().minusMonths(6);
+        } else if (normalized.equals("1y") || normalized.equals("12m") || normalized.equals("last_year")) {
+            return LocalDateTime.now().minusYears(1);
+        }
+        return null;
     }
 
     public double calculateAnswerScore(AnswerEvaluation eval) {

@@ -24,13 +24,10 @@ import InterviewReportPage from './pages/InterviewReportPage'
 import PracticeDashboardPage from './pages/PracticeDashboardPage'
 import PracticeSessionPage from './pages/PracticeSessionPage'
 import ProjectDefensePage from './pages/ProjectDefensePage'
+import AnalyticsPage from './pages/AnalyticsPage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
 const AUTHENTICATED_MODULES = {
-  '/analytics': {
-    title: 'Performance Analytics',
-    subtitle: 'Review historical score progression, topic performance breakdown, and improvement recommendations.',
-  },
   '/settings/ai-provider': {
     title: 'AI Provider Settings',
     subtitle: 'Manage your Gemini API configuration and personal API keys.',
@@ -142,6 +139,10 @@ export default function App() {
 
   if (currentPath === '/project-defense') {
     return <ProjectDefensePage onNavigate={navigate} />
+  }
+
+  if (currentPath === '/analytics') {
+    return <AnalyticsPage onNavigate={navigate} />
   }
 
   if (AUTHENTICATED_MODULES[currentPath]) {

@@ -27,4 +27,6 @@ public class UserAnalyticsResponse {
     private List<ImprovementRecommendationDto> improvementRecommendations = new ArrayList<>();
     @Builder.Default
     private List<InterviewHistoryDto> interviewHistory = new ArrayList<>();
+    @Builder.Default
+    private List<String> keyInsights = new ArrayList<>();
 }
