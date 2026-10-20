@@ -89,14 +89,19 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
   }
 
   const formatScore10 = (score) => {
-    if (score === null || score === undefined) return null
-    const val = score > 10 ? score / 10 : score
-    return Number(val.toFixed(1))
+    if (score === null || score === undefined || isNaN(score)) return null
+    return Number((Number(score) / 10).toFixed(1))
   }
 
   const formatScoreDisplay = (score) => {
     const s = formatScore10(score)
     return s !== null ? s.toFixed(1) : '—'
+  }
+
+  const getQuestionScoreBadge = (val) => {
+    if (val >= 7.0) return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    if (val >= 4.5) return 'bg-amber-50 text-amber-700 border-amber-200'
+    return 'bg-rose-50 text-rose-700 border-rose-200'
   }
 
   const getOverallPerformance = (score) => {
@@ -129,10 +134,17 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
         ringColor: '#3B82F6',
       }
     }
+    if (s >= 4.0) {
+      return {
+        label: 'Needs Improvement',
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+        ringColor: '#F59E0B',
+      }
+    }
     return {
-      label: 'Needs Improvement!',
-      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-      ringColor: '#F59E0B',
+      label: 'Unsatisfactory',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+      ringColor: '#EF4444',
     }
   }
 
@@ -187,19 +199,21 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
   }
 
   const handleBack = () => {
+    const targetPath = report?.interviewType === 'PROJECT_DEFENSE' ? '/project-defense' : '/dashboard'
     if (onNavigate) {
-      onNavigate('/dashboard')
+      onNavigate(targetPath)
     } else {
-      window.history.pushState({}, '', '/dashboard')
+      window.history.pushState({}, '', targetPath)
       window.dispatchEvent(new PopStateEvent('popstate'))
     }
   }
 
   const handleRetakeInterview = () => {
+    const targetPath = report?.interviewType === 'PROJECT_DEFENSE' ? '/project-defense' : '/interviews/new'
     if (onNavigate) {
-      onNavigate('/interviews/new')
+      onNavigate(targetPath)
     } else {
-      window.history.pushState({}, '', '/interviews/new')
+      window.history.pushState({}, '', targetPath)
       window.dispatchEvent(new PopStateEvent('popstate'))
     }
   }
@@ -362,7 +376,7 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
 
   return (
     <AuthenticatedLayout
-      currentPath="/interviews/new"
+      currentPath={report?.interviewType === 'PROJECT_DEFENSE' ? '/project-defense' : '/interviews/new'}
       onNavigate={onNavigate}
       user={user}
     >
@@ -416,7 +430,7 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
                 <line x1="19" y1="12" x2="5" y2="12" />
                 <polyline points="12 19 5 12 12 5" />
               </svg>
-              <span>Back to Interviews</span>
+              <span>{report?.interviewType === 'PROJECT_DEFENSE' ? 'Back to Project Defense' : 'Back to Interviews'}</span>
             </button>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Interview Report
@@ -637,10 +651,10 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
                           <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                           <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                         </svg>
-                        Role / Position
+                        {report.interviewType === 'PROJECT_DEFENSE' || report.projectName ? 'Project' : 'Role / Position'}
                       </span>
-                      <span className="font-semibold text-slate-900 truncate max-w-[170px]" title={report.role}>
-                        {report.role || 'Software Engineer'}
+                      <span className="font-semibold text-slate-900 truncate max-w-[170px]" title={report.projectName || report.role}>
+                        {report.projectName || report.role || 'Software Engineer'}
                       </span>
                     </div>
 
@@ -853,7 +867,7 @@ export default function InterviewReportPage({ interviewId, onNavigate }) {
                                 }`}
                               >
                                 {q.status === 'COMPLETED' && score10 !== null ? (
-                                  <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-black border ${getQuestionScoreBadge(score10)}`}>
                                     {score10.toFixed(1)} / 10
                                   </span>
                                 ) : q.status === 'FAILED' ? (

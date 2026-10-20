@@ -23,13 +23,10 @@ import LiveInterviewPage from './pages/LiveInterviewPage'
 import InterviewReportPage from './pages/InterviewReportPage'
 import PracticeDashboardPage from './pages/PracticeDashboardPage'
 import PracticeSessionPage from './pages/PracticeSessionPage'
+import ProjectDefensePage from './pages/ProjectDefensePage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
 const AUTHENTICATED_MODULES = {
-  '/project-defense': {
-    title: 'Project Defense',
-    subtitle: 'Prepare for deep technical presentations and architecture defense on your featured projects.',
-  },
   '/analytics': {
     title: 'Performance Analytics',
     subtitle: 'Review historical score progression, topic performance breakdown, and improvement recommendations.',
@@ -141,6 +138,10 @@ export default function App() {
   if (practiceMatch) {
     const practiceId = practiceMatch[1]
     return <PracticeSessionPage practiceId={practiceId} onNavigate={navigate} />
+  }
+
+  if (currentPath === '/project-defense') {
+    return <ProjectDefensePage onNavigate={navigate} />
   }
 
   if (AUTHENTICATED_MODULES[currentPath]) {

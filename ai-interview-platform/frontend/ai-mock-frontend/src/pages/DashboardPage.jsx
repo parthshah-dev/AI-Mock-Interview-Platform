@@ -61,10 +61,23 @@ export default function DashboardPage({ onNavigate }) {
   const recentActivities = useMemo(() => {
     const list = []
 
-    const formatActivityScore = (score) => {
+    const formatInterviewScore = (score) => {
       if (score === null || score === undefined || isNaN(score)) return null
       const num = Number(score)
-      return num % 1 === 0 ? `${num}/100` : `${num.toFixed(1)}/100`
+      const score10 = num / 10
+      return `${score10.toFixed(1)}/10`
+    }
+
+    const formatPracticeScore = (score) => {
+      if (score === null || score === undefined || isNaN(score)) return null
+      const num = Number(score)
+      return `${Math.round(num)}%`
+    }
+
+    const formatResumeScore = (score) => {
+      if (score === null || score === undefined || isNaN(score)) return null
+      const num = Number(score)
+      return `${Math.round(num)}/100`
     }
 
     if (Array.isArray(data.analytics?.interviewHistory)) {
@@ -77,7 +90,7 @@ export default function DashboardPage({ onNavigate }) {
             ? (item.projectName ? `Project Defense · ${item.projectName}` : 'Project Defense Session')
             : (item.role ? `${item.role} Mock Interview` : 'Mock Interview Session'),
           status: item.status || 'Completed',
-          score: formatActivityScore(item.overallScore),
+          score: item.overallScore !== null && item.overallScore !== undefined ? formatInterviewScore(item.overallScore) : null,
           date: item.date,
         })
       })
@@ -90,7 +103,7 @@ export default function DashboardPage({ onNavigate }) {
           type: 'practice',
           title: item.topic ? `Practice · ${item.topic}` : 'Targeted Practice Session',
           status: item.status || 'Completed',
-          score: formatActivityScore(item.overallScore),
+          score: item.overallScore !== null && item.overallScore !== undefined ? formatPracticeScore(item.overallScore) : null,
           date: item.createdAt || item.completedAt,
         })
       })
@@ -103,7 +116,7 @@ export default function DashboardPage({ onNavigate }) {
           type: 'resume',
           title: 'Resume Analysis',
           status: 'Completed',
-          score: formatActivityScore(item.overallScore),
+          score: item.overallScore !== null && item.overallScore !== undefined ? formatResumeScore(item.overallScore) : null,
           date: item.createdAt,
         })
       })
@@ -128,8 +141,8 @@ export default function DashboardPage({ onNavigate }) {
 
   const mocksCompleted = data.analytics?.summary?.completedInterviews ?? (loading ? null : 0)
   const averageScore = data.analytics?.summary?.averageScore != null
-    ? Number(data.analytics.summary.averageScore).toFixed(1)
-    : (data.analytics?.summary?.completedInterviews ? '—' : (loading ? null : '0.0'))
+    ? `${(Number(data.analytics.summary.averageScore) / 10).toFixed(1)}/10`
+    : (data.analytics?.summary?.completedInterviews ? '—' : (loading ? null : '0.0/10'))
   const practiceSessionsCount = data.practiceHistory?.length ?? (loading ? null : 0)
   const resumesCount = data.resumes?.length ?? (loading ? null : 0)
 

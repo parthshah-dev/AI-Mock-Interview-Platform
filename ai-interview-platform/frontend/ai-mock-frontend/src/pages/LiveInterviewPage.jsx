@@ -212,7 +212,7 @@ export default function LiveInterviewPage({ interviewId, initialSession = null, 
 
   return (
     <AuthenticatedLayout
-      currentPath="/interviews/new"
+      currentPath={session?.interviewType === 'PROJECT_DEFENSE' ? '/project-defense' : '/interviews/new'}
       onNavigate={onNavigate}
       user={user}
       hideTopbar={isCompleted}

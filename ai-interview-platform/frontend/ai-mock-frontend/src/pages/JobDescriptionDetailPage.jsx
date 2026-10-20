@@ -75,7 +75,7 @@ export default function JobDescriptionDetailPage({ jobId, onNavigate }) {
   const matchScoreValue = useMemo(() => {
     if (!matchReport || typeof matchReport.overallScore !== 'number') return null
     const raw = matchReport.overallScore
-    return raw > 10 ? (raw / 10).toFixed(1) : raw.toFixed(1)
+    return (raw / 10).toFixed(1)
   }, [matchReport])
 
   const renderCompanyAvatar = (company, title) => {

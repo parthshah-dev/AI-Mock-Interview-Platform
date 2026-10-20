@@ -148,7 +148,7 @@ export default function JobDescriptionPage({ onNavigate }) {
     if (validScores.length === 0) return null
     const sum = validScores.reduce((acc, curr) => acc + curr.overallScore, 0)
     const avg = sum / validScores.length
-    return (avg > 10 ? avg / 10 : avg).toFixed(1)
+    return (avg / 10).toFixed(1)
   }, [matches])
 
   const sortedJobs = useMemo(() => {
@@ -449,7 +449,7 @@ export default function JobDescriptionPage({ onNavigate }) {
                 const title = job.jobTitle || 'Target Role'
                 const company = job.company || 'Company not specified'
                 const matchScoreDisplay = match && typeof match.overallScore === 'number'
-                  ? (match.overallScore > 10 ? match.overallScore / 10 : match.overallScore).toFixed(1)
+                  ? (match.overallScore / 10).toFixed(1)
                   : null
 
                 return (

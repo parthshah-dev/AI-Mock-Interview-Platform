@@ -22,7 +22,7 @@ public class StartProjectDefenseRequest {
     @NotNull(message = "Difficulty is required")
     private Difficulty difficulty;
 
-    @Min(value = 3, message = "Question count must be at least 3")
-    @Max(value = 15, message = "Question count cannot exceed 15")
+    @Min(value = 5, message = "Question count must be at least 5")
+    @Max(value = 20, message = "Question count cannot exceed 20")
     private Integer questionCount;
 }

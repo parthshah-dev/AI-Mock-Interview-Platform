@@ -15,4 +15,5 @@ public class ProjectDefenseSummaryDto {
     private String name;
     private String description;
     private List<String> technologies;
+    private java.time.LocalDateTime resumeCreatedAt;
 }

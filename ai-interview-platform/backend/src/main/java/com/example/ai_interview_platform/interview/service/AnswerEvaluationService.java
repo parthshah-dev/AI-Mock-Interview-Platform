@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -108,6 +109,17 @@ public class AnswerEvaluationService {
                 aiResponse = executeAiCallWithRetry(context, credentials);
                 if (aiResponse == null) {
                     errorMessage = "AI returned invalid evaluation format after retry.";
+                } else if (isNonAnswer(context.getAnswerText())) {
+                    aiResponse.setTechnicalScore(0);
+                    aiResponse.setCompletenessScore(0);
+                    aiResponse.setCommunicationScore(0);
+                    aiResponse.setRelevanceScore(0);
+                    if (aiResponse.getStrengths() != null) {
+                        aiResponse.getStrengths().clear();
+                    }
+                    if (aiResponse.getWeaknesses() == null || aiResponse.getWeaknesses().isEmpty()) {
+                        aiResponse.setWeaknesses(new ArrayList<>(List.of("Candidate stated they do not know the answer or did not provide an answer.")));
+                    }
                 }
             } catch (Exception e) {
                 log.error("AI evaluation call encountered an exception for turn {}: {}", turnId, e.getMessage());
@@ -345,12 +357,12 @@ public class AnswerEvaluationService {
                 "Interview Rubric: " + String.join(", ", context.getRubricTopics()) + "\n" +
                 "Previous Conversation:\n" + previousTurnsStr + "\n\n" +
                 "Evaluation Instructions:\n" +
-                "1. Evaluate ONLY what the candidate actually stated in their submitted answer. Do not assume they know or implemented technologies/features merely because they appear in the resume or job description.\n" +
-                "2. Technical Accuracy (0-100): Measure correctness of reasoning, terminology, implementation details, and trade-offs. (For behavioral questions, evaluate sound decision-making).\n" +
-                "3. Completeness (0-100): Measure how thoroughly the answer addresses the question and expected topics. An answer may be technically correct but incomplete.\n" +
-                "4. Communication (0-100): Measure clarity, organization, and logical flow. Do not penalize minor grammar mistakes when the technical explanation is clear.\n" +
-                "5. Relevance (0-100): Measure whether the answer directly addresses the question asked.\n" +
-                "6. Strengths: Return 1-4 specific positive aspects demonstrated in the answer.\n" +
+                "1. STRICT AND HONEST SCORING - ZERO COURTESY POINTS: Evaluate with rigorous professional standards. Do NOT award courtesy points or inflated scores for superficial, conversational, or evasive replies. If the candidate states they do not know (e.g. 'don't know', 'no idea', 'not sure', 'who told him?'), gives a one/two word non-answer, refuses to answer, or provides no relevant technical content, score 0 across ALL score metrics (technical_score: 0, completeness_score: 0, communication_score: 0, relevance_score: 0). Do not feel obligated to give points just because the candidate spoke.\n" +
+                "2. Technical Accuracy (0-100): Measure correctness of reasoning, terminology, implementation details, and trade-offs. If incorrect or missing, score 0.\n" +
+                "3. Completeness (0-100): Measure how thoroughly the answer addresses the question and expected topics. An incomplete or missing answer must receive a proportional or 0 score.\n" +
+                "4. Communication (0-100): Measure clarity, organization, and professional structure of technical explanation. Short dismissive answers, evasions, or non-answers MUST score 0.\n" +
+                "5. Relevance (0-100): Measure whether the answer directly addresses the question asked. Evasive or off-topic responses must score 0.\n" +
+                "6. Strengths: Return 1-4 specific positive aspects demonstrated in the answer (empty list if candidate did not answer or scored 0).\n" +
                 "7. Weaknesses: Return 1-4 concrete missing concepts, incorrect claims, or gaps in reasoning.\n" +
                 "8. Ideal Answer: Provide a concise educational model answer or improvement guide appropriate for the role and difficulty.\n" +
                 "9. Never invent candidate statements or make hiring/rejection decisions.\n" +
@@ -411,5 +423,33 @@ public class AnswerEvaluationService {
             return false;
         }
         return true;
+    }
+
+    private boolean isNonAnswer(String text) {
+        if (text == null) {
+            return true;
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return true;
+        }
+        String normalized = trimmed.toLowerCase().replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").trim();
+        Set<String> nonAnswers = Set.of(
+            "", "no", "nah", "nope", "dont know", "dont know any", "i dont know", "i dont know any",
+            "idk", "not sure", "no idea", "have no idea", "i have no idea", "skip", "pass", "na",
+            "none", "nothing", "cant answer", "cannot answer", "i cant answer", "no comments",
+            "who told him", "who told him i dont know any", "who told him i dont know"
+        );
+        if (nonAnswers.contains(normalized)) {
+            return true;
+        }
+        if (normalized.startsWith("dont know") || normalized.startsWith("i dont know") ||
+            normalized.startsWith("no idea") || normalized.startsWith("i have no idea") ||
+            normalized.endsWith("dont know") || normalized.endsWith("i dont know")) {
+            if (normalized.split(" ").length <= 8) {
+                return true;
+            }
+        }
+        return false;
     }
 }

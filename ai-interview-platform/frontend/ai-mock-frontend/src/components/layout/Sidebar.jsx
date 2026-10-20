@@ -182,11 +182,10 @@ export default function Sidebar({ currentPath, onNavigate, onCloseMobile }) {
               key={item.name}
               type="button"
               onClick={() => handleItemClick(item.path)}
-              className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer text-left ${
-                isActive
+              className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer text-left ${isActive
                   ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
-              }`}
+                }`}
             >
               <span className={isActive ? 'text-white' : 'text-slate-400'}>{item.icon}</span>
               <span className="truncate">{item.name}</span>

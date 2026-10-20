@@ -65,13 +65,16 @@ public class InterviewAnalyticsService {
         ScoreBreakdownDto scoreBreakdown = null;
 
         if (!completedEvals.isEmpty()) {
-            double sumAnswerScores = completedEvals.stream().mapToDouble(this::calculateAnswerScore).sum();
-            overallScore = roundToOneDecimal(sumAnswerScores / completedEvals.size());
+            double avgTech = completedEvals.stream().mapToInt(e -> e.getTechnicalScore() != null ? e.getTechnicalScore() : 0).average().orElse(0.0);
+            double avgComp = completedEvals.stream().mapToInt(e -> e.getCompletenessScore() != null ? e.getCompletenessScore() : 0).average().orElse(0.0);
+            double avgComm = completedEvals.stream().mapToInt(e -> e.getCommunicationScore() != null ? e.getCommunicationScore() : 0).average().orElse(0.0);
+            double avgRel = completedEvals.stream().mapToInt(e -> e.getRelevanceScore() != null ? e.getRelevanceScore() : 0).average().orElse(0.0);
 
-            double avgTech = completedEvals.stream().mapToInt(AnswerEvaluation::getTechnicalScore).average().orElse(0.0);
-            double avgComp = completedEvals.stream().mapToInt(AnswerEvaluation::getCompletenessScore).average().orElse(0.0);
-            double avgComm = completedEvals.stream().mapToInt(AnswerEvaluation::getCommunicationScore).average().orElse(0.0);
-            double avgRel = completedEvals.stream().mapToInt(AnswerEvaluation::getRelevanceScore).average().orElse(0.0);
+            double weightedScore = (TECHNICAL_WEIGHT * avgTech)
+                    + (COMPLETENESS_WEIGHT * avgComp)
+                    + (COMMUNICATION_WEIGHT * avgComm)
+                    + (RELEVANCE_WEIGHT * avgRel);
+            overallScore = roundToOneDecimal(weightedScore);
 
             scoreBreakdown = ScoreBreakdownDto.builder()
                     .technicalAccuracy(roundToOneDecimal(avgTech))
@@ -200,8 +203,10 @@ public class InterviewAnalyticsService {
         } else if (overallScore >= 50.0) {
             String weakHighlight = !weaknesses.isEmpty() ? weaknesses.get(0) : "core technical trade-offs";
             return "You showed a solid foundation and willingness to engage with challenging questions. Deepening your preparation in " + weakHighlight + " and structured communication will notably elevate your results.";
-        } else {
+        } else if (overallScore >= 35.0) {
             return "You completed the session and established a clear learning baseline. Focused practice on core technical principles, structured answer formatting, and targeted exercises will significantly boost your interview confidence.";
+        } else {
+            return "Interview completed with unsatisfactory performance. Most questions were unanswered, incomplete, or lacked technical substance. Substantial foundational study and interview practice are required.";
         }
     }
 
@@ -271,8 +276,16 @@ public class InterviewAnalyticsService {
             Double sessionScore = null;
 
             if (!sessionEvals.isEmpty()) {
-                double sum = sessionEvals.stream().mapToDouble(this::calculateAnswerScore).sum();
-                sessionScore = roundToOneDecimal(sum / sessionEvals.size());
+                double avgTech = sessionEvals.stream().mapToInt(e -> e.getTechnicalScore() != null ? e.getTechnicalScore() : 0).average().orElse(0.0);
+                double avgComp = sessionEvals.stream().mapToInt(e -> e.getCompletenessScore() != null ? e.getCompletenessScore() : 0).average().orElse(0.0);
+                double avgComm = sessionEvals.stream().mapToInt(e -> e.getCommunicationScore() != null ? e.getCommunicationScore() : 0).average().orElse(0.0);
+                double avgRel = sessionEvals.stream().mapToInt(e -> e.getRelevanceScore() != null ? e.getRelevanceScore() : 0).average().orElse(0.0);
+
+                double weightedScore = (TECHNICAL_WEIGHT * avgTech)
+                        + (COMPLETENESS_WEIGHT * avgComp)
+                        + (COMMUNICATION_WEIGHT * avgComm)
+                        + (RELEVANCE_WEIGHT * avgRel);
+                sessionScore = roundToOneDecimal(weightedScore);
                 validSessionScores.add(sessionScore);
 
                 String dateStr = session.getStartedAt() != null
@@ -329,10 +342,10 @@ public class InterviewAnalyticsService {
 
         ScoreBreakdownDto scoreBreakdown = null;
         if (!allCompleted.isEmpty()) {
-            double avgTech = allCompleted.stream().mapToInt(AnswerEvaluation::getTechnicalScore).average().orElse(0.0);
-            double avgComp = allCompleted.stream().mapToInt(AnswerEvaluation::getCompletenessScore).average().orElse(0.0);
-            double avgComm = allCompleted.stream().mapToInt(AnswerEvaluation::getCommunicationScore).average().orElse(0.0);
-            double avgRel = allCompleted.stream().mapToInt(AnswerEvaluation::getRelevanceScore).average().orElse(0.0);
+            double avgTech = allCompleted.stream().mapToInt(e -> e.getTechnicalScore() != null ? e.getTechnicalScore() : 0).average().orElse(0.0);
+            double avgComp = allCompleted.stream().mapToInt(e -> e.getCompletenessScore() != null ? e.getCompletenessScore() : 0).average().orElse(0.0);
+            double avgComm = allCompleted.stream().mapToInt(e -> e.getCommunicationScore() != null ? e.getCommunicationScore() : 0).average().orElse(0.0);
+            double avgRel = allCompleted.stream().mapToInt(e -> e.getRelevanceScore() != null ? e.getRelevanceScore() : 0).average().orElse(0.0);
 
             scoreBreakdown = ScoreBreakdownDto.builder()
                     .technicalAccuracy(roundToOneDecimal(avgTech))

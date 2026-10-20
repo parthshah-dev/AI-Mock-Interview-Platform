@@ -94,7 +94,7 @@ export default function ProgressChart({ performanceTrend = [], isLoading = false
                   >
                     {isHovered && (
                       <div className="absolute -top-10 bg-slate-900 text-white text-[11px] font-semibold py-1 px-2.5 rounded-lg shadow-lg whitespace-nowrap z-20 pointer-events-none transition-all">
-                        <div>Score: {score % 1 === 0 ? score : score.toFixed(1)}/100</div>
+                        <div>Score: {(score / 10).toFixed(1)}/10</div>
                         {item.role && <div className="text-[9px] text-slate-300 font-normal truncate max-w-[120px]">{item.role}</div>}
                       </div>
                     )}

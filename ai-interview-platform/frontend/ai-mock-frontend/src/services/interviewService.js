@@ -79,3 +79,27 @@ export async function fetchMockUsage() {
   })
   return result?.data
 }
+
+export async function getProjectDefenseProjects() {
+  const result = await authFetch(`${API_BASE_URL}/api/interviews/project-defense/projects`, {
+    method: 'GET',
+  })
+  return result?.data || []
+}
+
+export async function startProjectDefense(payload) {
+  const body = {
+    resumeId: Number(payload.resumeId),
+    projectId: Number(payload.projectId),
+    difficulty: payload.difficulty,
+    questionCount: Number(payload.questionCount || 10),
+  }
+
+  const result = await authFetch(`${API_BASE_URL}/api/interviews/project-defense/start`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+  return result?.data
+}
+

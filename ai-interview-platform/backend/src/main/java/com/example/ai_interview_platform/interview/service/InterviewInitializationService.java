@@ -186,7 +186,7 @@ public class InterviewInitializationService {
             throw new BadRequestException("Selected project has invalid or missing name.");
         }
 
-        int qCount = request.getQuestionCount() != null ? Math.min(Math.max(request.getQuestionCount(), 3), 15) : 5;
+        int qCount = request.getQuestionCount() != null ? Math.min(Math.max(request.getQuestionCount(), 5), 20) : 10;
 
         MockUsageReservation reservation = usageService.acquireAllowance(user);
 
@@ -261,6 +261,7 @@ public class InterviewInitializationService {
                 .name(p.getName())
                 .description(p.getDescription())
                 .technologies(p.getTechnologies() != null ? new ArrayList<>(p.getTechnologies()) : List.of())
+                .resumeCreatedAt(p.getResume() != null ? p.getResume().getCreatedAt() : null)
                 .build()
         ).toList();
     }

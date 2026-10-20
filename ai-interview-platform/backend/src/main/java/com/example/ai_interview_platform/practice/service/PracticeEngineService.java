@@ -508,6 +508,18 @@ public class PracticeEngineService {
         } else {
             try {
                 aiResponse = evaluatePracticeAnswerWithAI(questionToEvaluate, credentials);
+                if (aiResponse != null && isNonAnswer(questionToEvaluate.getCandidateAnswer())) {
+                    aiResponse.setTechnicalScore(0);
+                    aiResponse.setCompletenessScore(0);
+                    aiResponse.setCommunicationScore(0);
+                    aiResponse.setRelevanceScore(0);
+                    if (aiResponse.getStrengths() != null) {
+                        aiResponse.getStrengths().clear();
+                    }
+                    if (aiResponse.getWeaknesses() == null || aiResponse.getWeaknesses().isEmpty()) {
+                        aiResponse.setWeaknesses(new ArrayList<>(List.of("Candidate stated they do not know the answer or did not provide an answer.")));
+                    }
+                }
             } catch (Exception e) {
                 log.error("Practice evaluation AI error for question {}: {}", questionToEvaluate.getId(), e.getMessage());
                 if (credentials.isPersonalKey()) {
@@ -819,10 +831,11 @@ public class PracticeEngineService {
         PracticeSession session = question.getPracticeSession();
         String displayTopic = question.getTopic() != null ? question.getTopic() : session.getTopic();
 
-        return "You are an expert technical interviewer evaluating a candidate's answer.\n\n" +
+        return "You are an expert technical interviewer evaluating a candidate's answer with rigorous, honest professional standards.\n\n" +
                 "Topic: " + displayTopic + "\n" +
                 "Question: " + question.getQuestionText() + "\n" +
                 "Candidate Answer:\n\"\"\"" + question.getCandidateAnswer() + "\"\"\"\n\n" +
+                "STRICT SCORING RULES - ZERO COURTESY POINTS: Do NOT award courtesy points or sugarcoat. If the answer is 'I don't know', 'no', blank, evasive, or demonstrates no understanding, ALL scores (technical_score, completeness_score, communication_score, relevance_score) MUST BE 0.\n\n" +
                 "Return JSON with: technical_score (0-100), completeness_score (0-100), communication_score (0-100), relevance_score (0-100), strengths (list), weaknesses (list), ideal_answer (string).";
     }
 
@@ -1111,5 +1124,33 @@ public class PracticeEngineService {
                 .questionFeedback(questions.stream().map(q -> mapToQuestionDto(q, true)).toList())
                 .topicBreakdown(buildTopicBreakdown(session, questions))
                 .build();
+    }
+
+    private boolean isNonAnswer(String text) {
+        if (text == null) {
+            return true;
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return true;
+        }
+        String normalized = trimmed.toLowerCase().replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").trim();
+        Set<String> nonAnswers = Set.of(
+            "", "no", "nah", "nope", "dont know", "dont know any", "i dont know", "i dont know any",
+            "idk", "not sure", "no idea", "have no idea", "i have no idea", "skip", "pass", "na",
+            "none", "nothing", "cant answer", "cannot answer", "i cant answer", "no comments",
+            "who told him", "who told him i dont know any", "who told him i dont know"
+        );
+        if (nonAnswers.contains(normalized)) {
+            return true;
+        }
+        if (normalized.startsWith("dont know") || normalized.startsWith("i dont know") ||
+            normalized.startsWith("no idea") || normalized.startsWith("i have no idea") ||
+            normalized.endsWith("dont know") || normalized.endsWith("i dont know")) {
+            if (normalized.split(" ").length <= 8) {
+                return true;
+            }
+        }
+        return false;
     }
 }
