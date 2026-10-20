@@ -27,11 +27,26 @@ export function useQuestionSpeech({
     return 'READY'
   })
 
-  const [voices, setVoices] = useState([])
+  const [voices, setVoices] = useState(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const list = window.speechSynthesis.getVoices()
+      if (list && list.length > 0) return list
+    }
+    return []
+  })
+
+  const [voicesLoaded, setVoicesLoaded] = useState(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const list = window.speechSynthesis.getVoices()
+      return Boolean(list && list.length > 0)
+    }
+    return false
+  })
+
   const currentUtteranceRef = useRef(null)
   const spokenQuestionIdsRef = useRef(new Set())
-  const userInteractedRef = useRef(false)
-  const pendingTextRef = useRef(null)
+  const pendingSpeechRef = useRef(null)
+  const isSpeakingRef = useRef(false)
 
   const pickVoice = useCallback((voiceList) => {
     if (!voiceList || voiceList.length === 0) return null
@@ -56,42 +71,31 @@ export function useQuestionSpeech({
   useEffect(() => {
     if (!isSupported) return
 
-    const updateVoices = () => {
+    const handleVoicesChanged = () => {
       const list = window.speechSynthesis.getVoices()
       if (list && list.length > 0) {
         setVoices(list)
-        if (pendingTextRef.current && status === 'READY') {
-          const txt = pendingTextRef.current
-          pendingTextRef.current = null
-          speakUtterance(txt)
-        }
+        setVoicesLoaded(true)
       }
     }
 
-    updateVoices()
-    window.speechSynthesis.onvoiceschanged = updateVoices
+    handleVoicesChanged()
+    window.speechSynthesis.onvoiceschanged = handleVoicesChanged
+
+    const fallbackTimer = setTimeout(() => {
+      setVoicesLoaded(true)
+    }, 200)
 
     return () => {
+      clearTimeout(fallbackTimer)
       if (window.speechSynthesis) {
         window.speechSynthesis.onvoiceschanged = null
       }
     }
-  }, [isSupported, status])
-
-  useEffect(() => {
-    const handleInteraction = () => {
-      userInteractedRef.current = true
-    }
-    window.addEventListener('pointerdown', handleInteraction, { capture: true, once: true })
-    window.addEventListener('keydown', handleInteraction, { capture: true, once: true })
-    return () => {
-      window.removeEventListener('pointerdown', handleInteraction, { capture: true })
-      window.removeEventListener('keydown', handleInteraction, { capture: true })
-    }
-  }, [])
+  }, [isSupported])
 
   const speakUtterance = useCallback(
-    (text) => {
+    (text, targetId = null) => {
       if (!isSupported || !text || !voiceEnabled) return
 
       try {
@@ -99,6 +103,9 @@ export function useQuestionSpeech({
 
         const utterance = new SpeechSynthesisUtterance(text)
         currentUtteranceRef.current = utterance
+        if (typeof window !== 'undefined') {
+          window.__activeInterviewUtterance = utterance
+        }
 
         const availableVoices = voices.length > 0 ? voices : window.speechSynthesis.getVoices()
         const voice = pickVoice(availableVoices)
@@ -113,11 +120,20 @@ export function useQuestionSpeech({
         utterance.volume = 1.0
 
         utterance.onstart = () => {
+          isSpeakingRef.current = true
           setStatus('SPEAKING')
+          if (targetId) {
+            spokenQuestionIdsRef.current.add(targetId)
+          }
+          pendingSpeechRef.current = null
         }
 
         utterance.onend = () => {
+          isSpeakingRef.current = false
           currentUtteranceRef.current = null
+          if (typeof window !== 'undefined') {
+            window.__activeInterviewUtterance = null
+          }
           setStatus('SPOKEN')
         }
 
@@ -130,9 +146,17 @@ export function useQuestionSpeech({
         }
 
         utterance.onerror = (e) => {
+          isSpeakingRef.current = false
           currentUtteranceRef.current = null
+          if (typeof window !== 'undefined') {
+            window.__activeInterviewUtterance = null
+          }
           if (e.error === 'not-allowed') {
             setStatus('BLOCKED')
+            if (targetId) {
+              spokenQuestionIdsRef.current.delete(targetId)
+              pendingSpeechRef.current = { text, targetId }
+            }
           } else if (e.error === 'interrupted' || e.error === 'canceled') {
             setStatus((prev) => (prev === 'SPEAKING' ? 'READY' : prev))
           } else {
@@ -153,6 +177,24 @@ export function useQuestionSpeech({
   )
 
   useEffect(() => {
+    const handleUserInteraction = () => {
+      if (pendingSpeechRef.current && !isSpeakingRef.current) {
+        const item = pendingSpeechRef.current
+        pendingSpeechRef.current = null
+        speakUtterance(item.text, item.targetId)
+      }
+    }
+
+    window.addEventListener('pointerdown', handleUserInteraction, { capture: true })
+    window.addEventListener('keydown', handleUserInteraction, { capture: true })
+
+    return () => {
+      window.removeEventListener('pointerdown', handleUserInteraction, { capture: true })
+      window.removeEventListener('keydown', handleUserInteraction, { capture: true })
+    }
+  }, [speakUtterance])
+
+  useEffect(() => {
     if (!isSupported) {
       setStatus('UNSUPPORTED')
       return
@@ -171,47 +213,50 @@ export function useQuestionSpeech({
       return
     }
 
+    if (!voicesLoaded && voices.length === 0) {
+      pendingSpeechRef.current = { text: questionText, targetId: questionId }
+      return
+    }
+
     if (autoPlay) {
-      spokenQuestionIdsRef.current.add(questionId)
-      const list = window.speechSynthesis.getVoices()
-      if (list.length === 0 && voices.length === 0) {
-        pendingTextRef.current = questionText
-        speakUtterance(questionText)
-      } else {
-        speakUtterance(questionText)
-      }
+      pendingSpeechRef.current = { text: questionText, targetId: questionId }
+      speakUtterance(questionText, questionId)
     } else {
       setStatus('READY')
     }
-  }, [questionId, questionText, autoPlay, disabled, isSupported, speakUtterance, voiceEnabled, voices.length])
+  }, [questionId, questionText, autoPlay, disabled, isSupported, speakUtterance, voiceEnabled, voicesLoaded, voices.length])
 
   useEffect(() => {
     if (disabled && isSupported) {
       window.speechSynthesis.cancel()
       currentUtteranceRef.current = null
+      isSpeakingRef.current = false
+      if (questionId && status !== 'SPOKEN') {
+        spokenQuestionIdsRef.current.delete(questionId)
+      }
     }
-  }, [disabled, isSupported])
+  }, [disabled, isSupported, questionId, status])
 
   useEffect(() => {
     return () => {
       if (isSupported) {
         window.speechSynthesis.cancel()
         currentUtteranceRef.current = null
+        isSpeakingRef.current = false
       }
     }
   }, [isSupported])
 
   const play = useCallback(() => {
     if (!isSupported || !questionText) return
-    userInteractedRef.current = true
-    spokenQuestionIdsRef.current.add(questionId)
     if (!voiceEnabled) {
       setVoiceEnabled(true)
       if (typeof window !== 'undefined') {
         localStorage.setItem('prepbuddy_voice_enabled', 'true')
       }
     }
-    speakUtterance(questionText)
+    pendingSpeechRef.current = null
+    speakUtterance(questionText, questionId)
   }, [isSupported, questionText, questionId, speakUtterance, voiceEnabled])
 
   const pause = useCallback(() => {
@@ -236,18 +281,19 @@ export function useQuestionSpeech({
     if (!isSupported) return
     window.speechSynthesis.cancel()
     currentUtteranceRef.current = null
-    setStatus((prev) => (prev === 'SPEAKING' || prev === 'PAUSED' ? 'SPOKEN' : prev))
+    pendingSpeechRef.current = null
+    isSpeakingRef.current = false
+    setStatus('SPOKEN')
   }, [isSupported])
 
   const enableVoice = useCallback(() => {
-    userInteractedRef.current = true
     setVoiceEnabled(true)
     if (typeof window !== 'undefined') {
       localStorage.setItem('prepbuddy_voice_enabled', 'true')
     }
     if (questionText) {
-      spokenQuestionIdsRef.current.add(questionId)
-      speakUtterance(questionText)
+      pendingSpeechRef.current = null
+      speakUtterance(questionText, questionId)
     }
   }, [questionText, questionId, speakUtterance])
 
@@ -262,14 +308,13 @@ export function useQuestionSpeech({
           window.speechSynthesis.cancel()
         }
         currentUtteranceRef.current = null
+        pendingSpeechRef.current = null
+        isSpeakingRef.current = false
         setStatus('DISABLED')
       } else {
         setStatus('READY')
         if (questionText) {
-          spokenQuestionIdsRef.current.add(questionId)
-          setTimeout(() => {
-            speakUtterance(questionText)
-          }, 50)
+          speakUtterance(questionText, questionId)
         }
       }
       return next

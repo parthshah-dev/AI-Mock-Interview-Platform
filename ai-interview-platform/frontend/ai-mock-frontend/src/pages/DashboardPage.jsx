@@ -264,8 +264,8 @@ export default function DashboardPage({ onNavigate }) {
             description="Practice with AI-powered realistic interviews tailored to your target job profile."
             buttonText="Start Interview"
             buttonVariant="primary"
-            imageSrc="/Interactive AI Dashboard Illustration.png"
-            imageAlt="Candidate Mock Interview"
+            imageSrc="/3D Analytics Dashboard Workspace.png"
+            imageAlt="Start a Mock Interview"
             iconBg="bg-orange-50 text-orange-500"
             icon={
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -280,7 +280,7 @@ export default function DashboardPage({ onNavigate }) {
             description="Prepare for your project presentations, architecture explanations, and technical design defense."
             buttonText="Start Project Defense"
             buttonVariant="secondary"
-            imageSrc="/Interactive SaaS Analytics Dashboard.png"
+            imageSrc="/Interactive Dashboard User Experience.png"
             imageAlt="Project Defense Presentation"
             iconBg="bg-purple-50 text-purple-500"
             icon={

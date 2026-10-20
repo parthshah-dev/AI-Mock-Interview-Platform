@@ -307,6 +307,14 @@ export default function InterviewSetupPage({ onNavigate }) {
 
     setIsStarting(true)
 
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const prime = new SpeechSynthesisUtterance(' ')
+        prime.volume = 0.01
+        window.speechSynthesis.speak(prime)
+      } catch {}
+    }
+
     try {
       const freshUsage = await fetchMockUsage().catch(() => null)
       if (freshUsage) {

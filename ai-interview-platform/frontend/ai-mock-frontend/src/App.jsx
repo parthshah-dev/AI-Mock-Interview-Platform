@@ -26,14 +26,10 @@ import PracticeSessionPage from './pages/PracticeSessionPage'
 import ProjectDefensePage from './pages/ProjectDefensePage'
 import AnalyticsPage from './pages/AnalyticsPage'
 import ProfilePage from './pages/ProfilePage'
+import AiProviderSettingsPage from './pages/AiProviderSettingsPage'
 import PlaceholderModulePage from './components/layout/PlaceholderModulePage'
 
-const AUTHENTICATED_MODULES = {
-  '/settings/ai-provider': {
-    title: 'AI Provider Settings',
-    subtitle: 'Manage your Gemini API configuration and personal API keys.',
-  },
-}
+const AUTHENTICATED_MODULES = {}
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname)
@@ -144,6 +140,10 @@ export default function App() {
 
   if (currentPath === '/settings/profile') {
     return <ProfilePage onNavigate={navigate} />
+  }
+
+  if (currentPath === '/settings/ai-provider') {
+    return <AiProviderSettingsPage onNavigate={navigate} />
   }
 
   if (AUTHENTICATED_MODULES[currentPath]) {

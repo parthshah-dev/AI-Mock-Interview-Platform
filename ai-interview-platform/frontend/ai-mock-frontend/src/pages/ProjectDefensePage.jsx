@@ -161,6 +161,14 @@ export default function ProjectDefensePage({ onNavigate }) {
     setIsStarting(true)
     setError(null)
 
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const prime = new SpeechSynthesisUtterance(' ')
+        prime.volume = 0.01
+        window.speechSynthesis.speak(prime)
+      } catch {}
+    }
+
     try {
       const response = await startProjectDefense({
         resumeId: selectedProject.resumeId,

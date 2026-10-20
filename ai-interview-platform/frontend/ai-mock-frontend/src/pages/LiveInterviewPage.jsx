@@ -42,7 +42,9 @@ export default function LiveInterviewPage({ interviewId, initialSession = null, 
       return
     }
 
-    setLoading(true)
+    if (!initialSession) {
+      setLoading(true)
+    }
     setError(null)
 
     try {
