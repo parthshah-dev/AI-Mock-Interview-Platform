@@ -28,8 +28,8 @@ export default function QuickActionCard({
             type="button"
             onClick={onClick}
             className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${buttonVariant === 'primary'
-                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-md shadow-violet-500/20 hover:shadow-lg hover:shadow-violet-500/30'
-                : 'bg-white hover:bg-violet-50 text-violet-600 border border-violet-200 hover:border-violet-300 shadow-xs'
+              ? 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-md shadow-violet-500/20 hover:shadow-lg hover:shadow-violet-500/30'
+              : 'bg-white hover:bg-violet-50 text-violet-600 border border-violet-200 hover:border-violet-300 shadow-xs'
               }`}
           >
             <span>{buttonText}</span>
@@ -38,7 +38,7 @@ export default function QuickActionCard({
         </div>
 
         {imageSrc && (
-          <div className="w-full sm:w-48 md:w-52 lg:w-48 xl:w-56 h-36 sm:h-38 xl:h-40 shrink-0 flex items-center justify-center mt-3 sm:mt-0 select-none">
+          <div className="w-full sm:w-44 md:w-48 lg:w-44 h-32 sm:h-36 shrink-0 flex items-center justify-center mt-3 sm:mt-0">
             <img
               src={imageSrc}
               alt={imageAlt || title}
