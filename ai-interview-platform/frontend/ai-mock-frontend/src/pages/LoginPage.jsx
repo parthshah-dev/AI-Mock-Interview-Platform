@@ -180,9 +180,8 @@ export default function LoginPage({ onNavigate }) {
               value={formData.email}
               onChange={handleChange}
               disabled={isSubmitting}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-200 outline-none focus:ring-4 focus:ring-violet-500/10 ${
-                errors.email ? 'border-rose-400 focus:border-rose-500' : 'border-[#E2E8F0] focus:border-[#6545FF]'
-              }`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-200 outline-none focus:ring-4 focus:ring-violet-500/10 ${errors.email ? 'border-rose-400 focus:border-rose-500' : 'border-[#E2E8F0] focus:border-[#6545FF]'
+                }`}
             />
             {errors.email && <p className="text-xs text-rose-500 mt-1 font-medium">{errors.email}</p>}
           </div>
@@ -201,9 +200,8 @@ export default function LoginPage({ onNavigate }) {
                 value={formData.password}
                 onChange={handleChange}
                 disabled={isSubmitting}
-                className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-200 outline-none focus:ring-4 focus:ring-violet-500/10 ${
-                  errors.password ? 'border-rose-400 focus:border-rose-500' : 'border-[#E2E8F0] focus:border-[#6545FF]'
-                }`}
+                className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-200 outline-none focus:ring-4 focus:ring-violet-500/10 ${errors.password ? 'border-rose-400 focus:border-rose-500' : 'border-[#E2E8F0] focus:border-[#6545FF]'
+                  }`}
               />
               <button
                 type="button"
