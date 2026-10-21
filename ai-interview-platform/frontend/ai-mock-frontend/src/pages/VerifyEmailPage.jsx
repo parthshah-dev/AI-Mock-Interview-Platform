@@ -197,20 +197,7 @@ export default function VerifyEmailPage({ onNavigate, email: propEmail }) {
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-tr from-violet-200/40 via-purple-100/30 to-indigo-100/30 blur-[120px] rounded-full pointer-events-none -z-10" />
 
       <div className="w-full max-w-[430px] bg-white rounded-3xl border border-[#EDE9FE] shadow-2xl shadow-violet-500/5 p-7 sm:p-9 relative z-10 transition-all duration-200 my-auto text-center">
-        <div className="relative flex items-center justify-center w-full mb-2">
-          <a
-            href="/"
-            onClick={(e) => {
-              if (onNavigate) {
-                e.preventDefault()
-                onNavigate('/')
-              }
-            }}
-            className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-[#0B1025] border border-violet-500/20 shadow-sm hover:scale-105 transition-transform"
-          >
-            <img src="/logo.png" alt="PrepBuddy" className="h-7 w-auto object-contain" />
-          </a>
-
+        <div className="flex items-center justify-between w-full mb-3">
           <button
             type="button"
             onClick={() => {
@@ -221,10 +208,33 @@ export default function VerifyEmailPage({ onNavigate, email: propEmail }) {
                 window.dispatchEvent(new PopStateEvent('popstate'))
               }
             }}
-            className="absolute right-0 top-1 text-xs font-semibold text-[#64748B] hover:text-[#6545FF] transition-colors flex items-center gap-1 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#6545FF] transition-colors cursor-pointer"
           >
-            <span>&larr;</span> Back to Login
+            <svg
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            <span>Back to Sign In</span>
           </button>
+        </div>
+
+        <div className="flex flex-col items-center text-center mb-2">
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault()
+                onNavigate('/')
+              }
+            }}
+            className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-[#0B1025] border border-violet-500/20 shadow-sm mb-3.5 hover:scale-105 transition-transform"
+          >
+            <img src="/logo.png" alt="PrepBuddy" className="h-7 w-auto object-contain" />
+          </a>
         </div>
 
         <div className="flex justify-center my-1 sm:my-2">
@@ -305,13 +315,12 @@ export default function VerifyEmailPage({ onNavigate, email: propEmail }) {
                 onPaste={handlePaste}
                 disabled={isVerifying || isExpired || !email}
                 aria-label={`Digit ${index + 1}`}
-                className={`w-11 h-12 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-bold rounded-xl border transition-all duration-200 outline-none text-[#111827] bg-white ${
-                  isExpired
+                className={`w-11 h-12 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-bold rounded-xl border transition-all duration-200 outline-none text-[#111827] bg-white ${isExpired
                     ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
                     : error
-                    ? 'border-rose-400 text-[#111827] focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
-                    : 'border-[#DCE3F0] text-[#111827] focus:border-[#6545FF] focus:ring-4 focus:ring-violet-500/10'
-                }`}
+                      ? 'border-rose-400 text-[#111827] focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+                      : 'border-[#DCE3F0] text-[#111827] focus:border-[#6545FF] focus:ring-4 focus:ring-violet-500/10'
+                  }`}
               />
             ))}
           </div>

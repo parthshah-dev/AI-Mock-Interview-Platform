@@ -348,3 +348,101 @@ export async function logoutUser() {
     clearAuthTokens()
   }
 }
+
+export async function requestForgotPasswordOtp({ email }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+      }),
+    })
+
+    const result = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      const errorMessage = result?.message || 'Failed to request password reset code. Please try again.'
+      const error = new Error(errorMessage)
+      error.status = response.status
+      throw error
+    }
+
+    return result
+  } catch (err) {
+    if (err.name === 'TypeError' && err.message?.includes('fetch')) {
+      const networkError = new Error('Unable to connect to the server. Please check your internet connection.')
+      networkError.status = 0
+      throw networkError
+    }
+    throw err
+  }
+}
+
+export async function verifyResetOtp({ email, otp }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/verify-reset-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        otp: otp.trim(),
+      }),
+    })
+
+    const result = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      const errorMessage = result?.message || 'Invalid or expired OTP. Please try again.'
+      const error = new Error(errorMessage)
+      error.status = response.status
+      throw error
+    }
+
+    return result
+  } catch (err) {
+    if (err.name === 'TypeError' && err.message?.includes('fetch')) {
+      const networkError = new Error('Unable to connect to the server. Please check your internet connection.')
+      networkError.status = 0
+      throw networkError
+    }
+    throw err
+  }
+}
+
+export async function resetPasswordWithToken({ resetToken, newPassword }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        resetToken: resetToken.trim(),
+        newPassword,
+      }),
+    })
+
+    const result = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      const errorMessage = result?.message || 'Failed to update password. Please try again.'
+      const error = new Error(errorMessage)
+      error.status = response.status
+      throw error
+    }
+
+    return result
+  } catch (err) {
+    if (err.name === 'TypeError' && err.message?.includes('fetch')) {
+      const networkError = new Error('Unable to connect to the server. Please check your internet connection.')
+      networkError.status = 0
+      throw networkError
+    }
+    throw err
+  }
+}

@@ -52,4 +52,31 @@ public class AuthController {
         authService.logout(userPrincipal);
         return ResponseEntity.ok(ApiResponse.success("Logout successful", null));
     }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
+        String clientIp = httpRequest != null ? httpRequest.getRemoteAddr() : "unknown";
+        String forwarded = httpRequest != null ? httpRequest.getHeader("X-Forwarded-For") : null;
+        if (forwarded != null && !forwarded.isBlank()) {
+            clientIp = forwarded.split(",")[0].trim();
+        }
+        authService.forgotPassword(request, clientIp);
+        return ResponseEntity.ok(ApiResponse.success("If an account exists for this email, password reset instructions will be sent.", null));
+    }
+
+    @PostMapping("/verify-reset-otp")
+    public ResponseEntity<ApiResponse<VerifyResetOtpResponse>> verifyResetOtp(
+            @Valid @RequestBody VerifyResetOtpRequest request) {
+        VerifyResetOtpResponse response = authService.verifyResetOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("OTP verified successfully.", response));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Password reset successfully. You can now sign in with your new password.", null));
+    }
 }

@@ -11,6 +11,7 @@ import DemoModal from './components/DemoModal'
 import RegisterPage from './pages/RegisterPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import LoginPage from './pages/LoginPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import ResumesPage from './pages/ResumesPage'
 import ResumeDetailsPage from './pages/ResumeDetailsPage'
@@ -62,6 +63,10 @@ export default function App() {
 
   if (currentPath === '/login') {
     return <LoginPage onNavigate={navigate} />
+  }
+
+  if (currentPath === '/forgot-password') {
+    return <ForgotPasswordPage onNavigate={navigate} initialEmail={routeState?.email} />
   }
 
   if (currentPath === '/dashboard') {

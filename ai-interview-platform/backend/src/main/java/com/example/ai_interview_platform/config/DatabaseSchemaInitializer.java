@@ -44,6 +44,25 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                     "updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL" +
                     ")");
             jdbcTemplate.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_ai_config_user ON user_ai_configurations(user_id)");
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS password_reset_challenges (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, " +
+                    "otp_hash VARCHAR(255) NOT NULL, " +
+                    "purpose VARCHAR(64) NOT NULL DEFAULT 'PASSWORD_RESET', " +
+                    "created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL, " +
+                    "expires_at TIMESTAMP WITHOUT TIME ZONE NOT NULL, " +
+                    "failed_attempts INT NOT NULL DEFAULT 0, " +
+                    "otp_consumed BOOLEAN NOT NULL DEFAULT FALSE, " +
+                    "invalidated BOOLEAN NOT NULL DEFAULT FALSE, " +
+                    "reset_token_hash VARCHAR(255), " +
+                    "reset_token_expires_at TIMESTAMP WITHOUT TIME ZONE, " +
+                    "reset_token_consumed BOOLEAN NOT NULL DEFAULT FALSE, " +
+                    "verified_at TIMESTAMP WITHOUT TIME ZONE" +
+                    ")");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_pwd_reset_user_id ON password_reset_challenges(user_id)");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_pwd_reset_token_hash ON password_reset_challenges(reset_token_hash)");
+            jdbcTemplate.execute("ALTER TABLE password_reset_challenges DROP CONSTRAINT IF EXISTS fkcngvupoklwcm62qbt94mvwnut");
+            jdbcTemplate.execute("ALTER TABLE password_reset_challenges ADD CONSTRAINT fkcngvupoklwcm62qbt94mvwnut FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE");
         } catch (Exception e) {
             log.warn("Schema adjustment notice: {}", e.getMessage());
         }

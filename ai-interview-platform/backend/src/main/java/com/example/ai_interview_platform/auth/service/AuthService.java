@@ -2,6 +2,7 @@ package com.example.ai_interview_platform.auth.service;
 
 import com.example.ai_interview_platform.auth.dto.*;
 import com.example.ai_interview_platform.entity.EmailVerificationOtp;
+import com.example.ai_interview_platform.entity.PasswordResetChallenge;
 import com.example.ai_interview_platform.entity.RefreshToken;
 import com.example.ai_interview_platform.entity.Role;
 import com.example.ai_interview_platform.entity.User;
@@ -10,9 +11,11 @@ import com.example.ai_interview_platform.exception.ResourceNotFoundException;
 import com.example.ai_interview_platform.exception.UnauthorizedException;
 import com.example.ai_interview_platform.mail.service.MailService;
 import com.example.ai_interview_platform.repository.EmailVerificationOtpRepository;
+import com.example.ai_interview_platform.repository.PasswordResetChallengeRepository;
 import com.example.ai_interview_platform.repository.RefreshTokenRepository;
 import com.example.ai_interview_platform.repository.UserRepository;
 import com.example.ai_interview_platform.security.JwtTokenProvider;
+import com.example.ai_interview_platform.security.PasswordResetRateLimiter;
 import com.example.ai_interview_platform.security.UserPrincipal;
 import com.example.ai_interview_platform.interview.entity.InterviewSession;
 import com.example.ai_interview_platform.interview.enums.SessionStatus;
@@ -27,9 +30,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -44,9 +53,17 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final InterviewSessionRepository interviewSessionRepository;
+    private final PasswordResetChallengeRepository passwordResetChallengeRepository;
+    private final PasswordResetRateLimiter passwordResetRateLimiter;
 
     @Value("${jwt.access-token.expiration}")
     private long jwtExpirationInMs;
+
+    @Value("${app.security.password-reset.token-expiration-seconds:600}")
+    private long resetTokenExpirationSeconds;
+
+    @Value("${app.security.password-reset.max-failed-attempts:5}")
+    private int maxFailedAttempts;
 
     @Transactional
     public void registerUser(RegisterRequest request) {
@@ -181,5 +198,150 @@ public class AuthService {
         otpRepository.save(otpEntity);
 
         mailService.sendVerificationEmail(user.getEmail(), user.getName(), otpStr);
+    }
+
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request, String clientIp) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        passwordResetRateLimiter.checkAndRecordOtpRequest(normalizedEmail, clientIp);
+
+        Optional<User> userOptional = userRepository.findByEmail(normalizedEmail);
+        if (userOptional.isEmpty()) {
+            return;
+        }
+
+        User user = userOptional.get();
+        passwordResetChallengeRepository.invalidateAllActiveForUser(user.getId());
+
+        SecureRandom random = new SecureRandom();
+        int otpInt = 100000 + random.nextInt(900000);
+        String otp = String.valueOf(otpInt);
+
+        PasswordResetChallenge challenge = PasswordResetChallenge.builder()
+                .user(user)
+                .otpHash(passwordEncoder.encode(otp))
+                .purpose("PASSWORD_RESET")
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .failedAttempts(0)
+                .otpConsumed(false)
+                .invalidated(false)
+                .resetTokenConsumed(false)
+                .build();
+
+        passwordResetChallengeRepository.save(challenge);
+
+        mailService.sendPasswordResetEmail(user.getEmail(), user.getName(), otp);
+    }
+
+    @Transactional(noRollbackFor = BadRequestException.class)
+    public VerifyResetOtpResponse verifyResetOtp(VerifyResetOtpRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new BadRequestException("Invalid email or OTP."));
+
+        List<PasswordResetChallenge> activeChallenges =
+                passwordResetChallengeRepository.findActiveChallengesForUserWithLock(user.getId(), "PASSWORD_RESET");
+
+        if (activeChallenges.isEmpty()) {
+            throw new BadRequestException("Invalid or expired OTP.");
+        }
+
+        PasswordResetChallenge challenge = activeChallenges.get(0);
+
+        if (challenge.isInvalidated() || challenge.isOtpConsumed() || challenge.getFailedAttempts() >= maxFailedAttempts) {
+            throw new BadRequestException("Invalid or expired OTP.");
+        }
+
+        if (challenge.getExpiresAt().isBefore(LocalDateTime.now())) {
+            challenge.setInvalidated(true);
+            passwordResetChallengeRepository.saveAndFlush(challenge);
+            throw new BadRequestException("OTP has expired. Please request a new one.");
+        }
+
+        if (!passwordEncoder.matches(request.getOtp(), challenge.getOtpHash())) {
+            int attempts = challenge.getFailedAttempts() + 1;
+            challenge.setFailedAttempts(attempts);
+            if (attempts >= maxFailedAttempts) {
+                challenge.setInvalidated(true);
+                passwordResetChallengeRepository.saveAndFlush(challenge);
+                throw new BadRequestException("Maximum verification attempts exceeded. Please request a new OTP.");
+            }
+            passwordResetChallengeRepository.saveAndFlush(challenge);
+            int remaining = maxFailedAttempts - attempts;
+            throw new BadRequestException("Invalid OTP. " + remaining + " attempt(s) remaining.");
+        }
+
+        challenge.setOtpConsumed(true);
+        challenge.setVerifiedAt(LocalDateTime.now());
+
+        byte[] randomBytes = new byte[32];
+        new SecureRandom().nextBytes(randomBytes);
+        String rawResetToken = HexFormat.of().formatHex(randomBytes);
+
+        challenge.setResetTokenHash(hashSha256(rawResetToken));
+        challenge.setResetTokenExpiresAt(LocalDateTime.now().plusSeconds(resetTokenExpirationSeconds));
+        challenge.setResetTokenConsumed(false);
+
+        passwordResetChallengeRepository.saveAndFlush(challenge);
+
+        return VerifyResetOtpResponse.builder()
+                .resetToken(rawResetToken)
+                .expiresIn(resetTokenExpirationSeconds)
+                .build();
+    }
+
+    @Transactional(noRollbackFor = BadRequestException.class)
+    public void resetPassword(ResetPasswordRequest request) {
+        if (request.getNewPassword() == null || request.getNewPassword().length() < 8) {
+            throw new BadRequestException("Password must be at least 8 characters");
+        }
+
+        String tokenHash = hashSha256(request.getResetToken());
+        PasswordResetChallenge challenge = passwordResetChallengeRepository.findByResetTokenHashWithLock(tokenHash)
+                .orElseThrow(() -> new BadRequestException("Invalid or expired reset token."));
+
+        if (challenge.isInvalidated() || challenge.isResetTokenConsumed() || !challenge.isOtpConsumed()) {
+            throw new BadRequestException("Invalid or expired reset token.");
+        }
+
+        if (challenge.getResetTokenExpiresAt() == null || challenge.getResetTokenExpiresAt().isBefore(LocalDateTime.now())) {
+            challenge.setInvalidated(true);
+            passwordResetChallengeRepository.saveAndFlush(challenge);
+            throw new BadRequestException("Reset token has expired. Please request a new password reset.");
+        }
+
+        User user = challenge.getUser();
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        challenge.setResetTokenConsumed(true);
+        challenge.setInvalidated(true);
+        passwordResetChallengeRepository.saveAndFlush(challenge);
+
+        passwordResetChallengeRepository.invalidateAllActiveForUser(user.getId());
+
+        List<InterviewSession> activeSessions =
+                interviewSessionRepository.findAllByUserIdAndStatus(user.getId(), SessionStatus.IN_PROGRESS);
+        for (InterviewSession s : activeSessions) {
+            s.setStatus(SessionStatus.ABANDONED);
+            s.setCompletedAt(LocalDateTime.now());
+            interviewSessionRepository.save(s);
+        }
+        refreshTokenService.deleteByUserId(user.getId());
+    }
+
+    private String hashSha256(String input) {
+        if (input == null) {
+            return null;
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] encoded = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(encoded);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable", e);
+        }
     }
 }

@@ -16,6 +16,7 @@ import com.example.ai_interview_platform.match.repository.MatchReportRepository;
 import com.example.ai_interview_platform.practice.entity.PracticeSession;
 import com.example.ai_interview_platform.practice.repository.PracticeSessionRepository;
 import com.example.ai_interview_platform.repository.EmailVerificationOtpRepository;
+import com.example.ai_interview_platform.repository.PasswordResetChallengeRepository;
 import com.example.ai_interview_platform.repository.RefreshTokenRepository;
 import com.example.ai_interview_platform.repository.UserRepository;
 import com.example.ai_interview_platform.resume.entity.Resume;
@@ -49,6 +50,7 @@ public class UserService {
     private final UserAiConfigurationRepository userAiConfigurationRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final EmailVerificationOtpRepository emailVerificationOtpRepository;
+    private final PasswordResetChallengeRepository passwordResetChallengeRepository;
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(Long userId) {
@@ -122,6 +124,7 @@ public class UserService {
         userAiConfigurationRepository.findByUserId(userId)
                 .ifPresent(userAiConfigurationRepository::delete);
 
+        passwordResetChallengeRepository.deleteAllByUserId(userId);
         refreshTokenRepository.deleteByUser(user);
         emailVerificationOtpRepository.deleteByUser(user);
 

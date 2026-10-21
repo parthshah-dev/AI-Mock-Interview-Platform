@@ -225,12 +225,22 @@ export default function LoginPage({ onNavigate }) {
           </div>
 
           <div className="flex justify-end pt-0.5">
-            <span
-              className="text-xs font-medium text-[#6545FF]/70 cursor-not-allowed select-none hover:text-[#6545FF] transition-colors"
-              title="Password recovery will be available in an upcoming update"
+            <a
+              href="/forgot-password"
+              onClick={(e) => {
+                e.preventDefault()
+                const emailPayload = formData.email ? formData.email.trim() : ''
+                if (onNavigate) {
+                  onNavigate('/forgot-password', { email: emailPayload })
+                } else {
+                  window.history.pushState({ email: emailPayload }, '', '/forgot-password')
+                  window.dispatchEvent(new PopStateEvent('popstate'))
+                }
+              }}
+              className="text-xs font-semibold text-[#6545FF] hover:text-[#5839ee] hover:underline transition-colors cursor-pointer"
             >
               Forgot password?
-            </span>
+            </a>
           </div>
 
           <button
