@@ -23,4 +23,6 @@ public interface MockUsageRepository extends JpaRepository<MockUsage, Long> {
     boolean existsByInterviewSessionId(Long sessionId);
 
     Optional<MockUsage> findByInterviewSessionId(Long sessionId);
+
+    List<MockUsage> findAllByUserId(Long userId);
 }

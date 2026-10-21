@@ -21,3 +21,10 @@ export async function updateUserProfile({ name }) {
     throw err
   }
 }
+
+export async function deleteUserAccount() {
+  const res = await authFetch(`${API_BASE_URL}/api/users/me`, {
+    method: 'DELETE',
+  })
+  return res?.data || null
+}

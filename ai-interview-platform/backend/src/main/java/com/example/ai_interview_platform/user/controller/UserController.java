@@ -31,4 +31,10 @@ public class UserController {
         UserResponse response = userService.updateCurrentUser(userPrincipal.getId(), request);
         return ResponseEntity.ok(ApiResponse.success("User profile updated", response));
     }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> deleteCurrentUser(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        userService.deleteCurrentUser(userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Account and associated data deleted permanently", null));
+    }
 }
